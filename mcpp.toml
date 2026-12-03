@@ -1,7 +1,7 @@
 [package]
 name        = "plugins"
 namespace   = "mcpp"
-version     = "0.27.0"
+version     = "0.28.0"
 # The first mcpp release that speaks protocol 17 (SPEC-013, mcpp#847): the
 # platform's directives `mcpp.plugins.platform` states (`link_driver`,
 # `link_input`, `artifact_name`, `seal`, `run_host`), the `platform` phase, and
@@ -203,6 +203,23 @@ device_extensions = [".comp", ".vert", ".frag", ".geom", ".tesc", ".tese",
 [features.rules-qml]
 sources = ["rules/qml.cppm"]
 implies = ["rules-qt", "plugins-core"]
+
+# `mcpp.rules.python` -- a C++23 module's surface reached from Python. It is a
+# family member in the shape of `rules-qml`: it claims no file extension and
+# names no `rule_module`, because what it builds is stated by a consumer's
+# `build.mcpp` (the module, the exports or the reflected namespace) rather than
+# by an extension in `[build] sources`.
+#
+#   binding::nanobind  a native CPython extension over mcpplibs.mwrap.nanobind
+#   binding::ctypes    the zero-Python-build-dependency extern "C" + ctypes
+#
+# It declares no payload: the Python SDK belongs to the graph, through
+# `mcpplibs.mwrap.nanobind`'s SDK feature or the consumer's own
+# `[xlings.workspace]`. This rule reads `mcpp::xpkg_dir("xim", "python")` and
+# never asks the engine to install it.
+[features.rules-python]
+sources = ["rules/python.cppm"]
+implies = ["plugins-core"]
 
 [features.rules-sycl]
 sources           = ["rules/sycl.cppm"]

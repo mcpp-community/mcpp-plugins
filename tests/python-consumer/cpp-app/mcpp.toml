@@ -1,0 +1,26 @@
+# Fixture: the C++ side of `tests/python-consumer`, unchanged.
+#
+# It imports the same module a Python program reaches through the generated
+# glue and links the same shared library. That the source below has no FFI
+# trace is the property the plugin promises.
+[package]
+name        = "cpp-app"
+namespace   = "example"
+version     = "0.1.0"
+description = "Fixture: an ordinary C++23 consumer of the module Python reaches"
+license     = "Apache-2.0"
+authors     = ["mcpp-community"]
+
+[language]
+standard   = "c++23"
+modules    = true
+import_std = true
+
+[targets.cpp-app]
+kind = "bin"
+main = "src/main.cpp"
+
+# `linkage = "shared"` on the edge matches the library's `kind = "shared"`:
+# the program loads the same image Python does.
+[dependencies.example]
+mathlib = { path = "../", linkage = "shared" }

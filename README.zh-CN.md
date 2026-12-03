@@ -60,7 +60,7 @@ int main() {
 | `dist-apk` | 把原生闭包打成已签名的 APK 或 App Bundle,带 Java、Kotlin 与 Maven 库。 | [docs](docs/32-dist-apk.md) |
 
 <details>
-<summary><b>全部 23 个插件成员</b>——feature、行为、文档;模块与引擎下限见<a href="docs/README.md#the-plugins">文档索引</a></summary>
+<summary><b>全部 24 个插件成员</b>——feature、行为、文档;模块与引擎下限见<a href="docs/README.md#the-plugins">文档索引</a></summary>
 
 | feature | 行为 | 文档 |
 |---|---|---|
@@ -70,6 +70,7 @@ int main() {
 | `rules-metal` | 用宿主的 Xcode 把 `.metal` 着色器编成 Metal 库,并部署在程序旁。 | [docs](docs/10-rules.md#rules-metal) |
 | `rules-qt` | 以 action 运行 `moc`、`uic`、`rcc` 与 Qt 的翻译工具,链接 Qt 模块并放置其运行时。 | [docs](docs/11-rules-qt.md) |
 | `rules-qml` | 构建 QML 应用:各模块的 `moc`、`qmltyperegistrar`、`qmlcachegen`、`rcc`、`qsb` 链为 action,程序导入的 Qt QML 模块放在程序旁,并写 `qt.conf`。隐含 `rules-qt`。 | [docs](docs/12-rules-qml.md) |
+| `rules-python` | 把 C++23 模块的表面绑定到 Python:经 nanobind 产出原生 CPython 扩展,或以 `extern "C"` 胶水加 `ctypes` 包装,构建期无需 Python 工具链。 | [docs](docs/13-rules-python.md) |
 | `rules-slang` | 编译 Slang(`*.slang`),结果可内嵌或放置。 | [docs](docs/10-rules.md#rules-slang) |
 | `rules-spirv` | 把 GLSL 与 HLSL 着色器阶段编译为 SPIR-V,结果可内嵌或放置。 | [docs](docs/10-rules.md#rules-spirv) |
 | `rules-swift` | 把包的 `.swift` 源码编成一个模块,供 C 与 C++ 源码调用。 | [docs](docs/10-rules.md#rules-swift) |

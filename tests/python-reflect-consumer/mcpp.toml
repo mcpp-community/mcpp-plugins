@@ -1,0 +1,37 @@
+# Fixture: `mcpp.rules.python`'s reflection discovery, end to end, on GCC 16.
+#
+# No export list is stated. The generated py_entry.cpp walks
+# `std::meta::members_of(^^fast_ops)` and binds every exported free function.
+# The C++26 standard is what GCC 16 needs for P2996; the rule adds
+# `-freflection` while planning.
+[package]
+name        = "fast-ops-reflect"
+namespace   = "example"
+version     = "0.1.0"
+description = "Fixture: a C++23 module reflected into a CPython extension by mcpp.rules.python"
+license     = "Apache-2.0"
+authors     = ["mcpp-community"]
+
+[language]
+standard   = "c++26"
+modules    = true
+import_std = true
+
+[dependencies]
+mcpplibs.mwrap.nanobind = "3.1.0"
+
+# The Python SDK is the project's declaration: this rule reads the
+# payload the graph installed and never requests one itself. A
+# nanobind-m release with the `python-sdk` feature supplies the same
+# default; a nearer statement here keeps the fixture self-contained.
+[xlings.workspace]
+"xim:python" = "3.13.12"
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["rules-python"] }
+
+[build]
+sources = ["src/*.cppm"]
+
+[targets.fast_ops]
+kind = "shared"

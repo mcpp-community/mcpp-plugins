@@ -1,6 +1,6 @@
 # Device and language rules
 
-The rules that compile one kind of translation unit with a compiler mcpp does not drive: GPU and accelerator languages (`rules-ascendc`, `rules-cuda`, `rules-hip`, `rules-sycl`), shader languages (`rules-spirv`, `rules-slang`, `rules-metal`) and Swift (`rules-swift`). Each section states the module, the engine floor, what the rule needs and how it compiles. The environment each rule brings and the extensions it claims are in [00-engine-and-rules.md](00-engine-and-rules.md).
+The rules that compile one kind of translation unit with a compiler mcpp does not drive: GPU and accelerator languages (`rules-ascendc`, `rules-cuda`, `rules-hip`, `rules-sycl`), shader languages (`rules-spirv`, `rules-slang`, `rules-metal`), Swift (`rules-swift`) and Python bindings (`rules-python`). Each section states the module, the engine floor, what the rule needs and how it compiles. The environment each rule brings and the extensions it claims are in [00-engine-and-rules.md](00-engine-and-rules.md).
 
 ## `rules-ascendc`
 
@@ -65,3 +65,9 @@ The older `sycl,cuda+{sm_89}` form still inherits CUDA targets when the SYCL plu
 
 
 The `tests/multi-accel-consumer` fixture selects `cuda+{sm_90},sycl+{nvptx64-sm_89}` and imports both rules. CI inspects each rule's actual image target and runs both host objects without submitting GPU work. This establishes build/link coexistence with one C++ runtime; device execution, interoperation and synchronization require their own runtime checks.
+
+## `rules-python`
+
+Module `mcpp.rules.python`; engine floor 2026.10.30.1; from 0.28.0.
+
+Binds a C++23 module's surface to Python from one declaration in `build.mcpp`: a native CPython extension over `mcpplibs.mwrap.nanobind`, or `extern "C"` glue and a `ctypes` wrapper with no Python build dependency. The rule claims no extension and names no `rule_module`; the project states the module and its exports in `build.mcpp`. See [rules-python](13-rules-python.md).
