@@ -1,0 +1,46 @@
+// Fixture build program: one declaration per Python function.
+//
+// The declaration is the only place a signature is stated for the boundary;
+// the plugin renders both the C++ glue and `mathlib.py` from it. The C++
+// module is not named here beyond `cpp_module`, because it is not changed:
+// `src/mathlib.cppm` is an ordinary module.
+import std;
+import mcpp;
+import mcpp.rules.python;
+
+namespace py = mcpp::rules::python;
+
+int main() {
+    py::options opt;
+    opt.mode          = py::binding::ctypes;
+    opt.python_env    = py::env::none;
+    opt.module_name   = "mathlib";
+    opt.cpp_module    = "mathlib";
+    opt.cpp_namespace = "mathlib";
+
+    opt.functions = {
+        { "add", "", { { "a", py::type_kind::i32 }, { "b", py::type_kind::i32 } },
+          py::type_kind::i32, "Return the \"sum\"" },
+        { "mul_i64", "", { { "a", py::type_kind::i64 }, { "b", py::type_kind::i64 } },
+          py::type_kind::i64, "Multiply two 64-bit integers." },
+        { "hypotenuse", "", { { "a", py::type_kind::f64 }, { "b", py::type_kind::f64 } },
+          py::type_kind::f64, "The hypotenuse of a right triangle." },
+        { "is_even", "", { { "n", py::type_kind::i32 } },
+          py::type_kind::bool_, "Whether an integer is even." },
+        { "toggle", "", { { "value", py::type_kind::bool_ } },
+          py::type_kind::bool_, "The boolean negation of the argument." },
+        { "greet", "", { { "name", py::type_kind::string } },
+          py::type_kind::string, "Greet a name (UTF-8)." },
+        { "join", "", { { "a", py::type_kind::string }, { "b", py::type_kind::string } },
+          py::type_kind::string, "Concatenate two UTF-8 strings." },
+        { "noop", "", {}, py::type_kind::void_, "Does nothing." },
+        { "checked_div", "", { { "a", py::type_kind::i32 }, { "b", py::type_kind::i32 } },
+          py::type_kind::i32, "Divide, returning 0 when the divisor is 0." },
+    };
+
+    const auto out = py::emit(opt);
+    if (!out.ok) return 1;
+    // The default prefix is part of the contract the generated .py names.
+    if (out.symbol_prefix != "mcpp_py_mathlib_") return 1;
+    return 0;
+}
