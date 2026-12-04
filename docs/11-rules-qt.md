@@ -5,8 +5,8 @@
 ## Use
 
 ```toml
-[build-dependencies.mcpp]
-plugins = { version = "0.19.0", features = ["rules-qt"], host-module = true }
+[build-dependencies]
+mcpp.plugins = { version = "0.19.0", features = ["rules-qt"] }
 
 # The SDK and its version are the project's declaration.
 [target.'cfg(any(windows, linux, macos))'.xlings.workspace]

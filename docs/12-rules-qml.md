@@ -5,8 +5,8 @@
 ## Use
 
 ```toml
-[build-dependencies.mcpp]
-plugins = { version = "0.27.0", features = ["rules-qml"], host-module = true }
+[build-dependencies]
+mcpp.plugins = { version = "0.27.0", features = ["rules-qml"] }
 
 # QML needs Qt Quick, which `xim:qt` carries and `xim:qt-base` does not.
 [target.'cfg(any(windows, linux, macos))'.xlings.workspace]
@@ -43,7 +43,7 @@ QQmlComponent component(&engine);
 component.loadFromModule("Probe", "Main");
 ```
 
-`rules-qml` claims no file extension and names no `rule_module`: a `.qml` file needs a uri and a version that `[build] sources` cannot state, so the project writes `host-module = true` and states its modules in `build.mcpp`. The `rules-qt` it implies keeps its own claim of `.ui`, `.qrc` and `.ts`. One `qml::compile` call also runs what `qt::compile` runs, with `options::qt`; call one of them, not both.
+`rules-qml` claims no file extension and names no `rule_module`: a `.qml` file needs a uri and a version that `[build] sources` cannot state, so the project states its modules in `build.mcpp`; its `[build-dependencies]` entry gives `build.mcpp` the library as for any member. The `rules-qt` it implies keeps its own claim of `.ui`, `.qrc` and `.ts`. One `qml::compile` call also runs what `qt::compile` runs, with `options::qt`; call one of them, not both.
 
 ## A module
 

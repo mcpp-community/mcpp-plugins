@@ -16,8 +16,8 @@ mcpp 是一个带有构建插件框架的通用引擎;插件来自本包(`mcpp:p
 ## 快速开始
 
 ```toml
-[build-dependencies.mcpp]
-plugins = { version = "0.27.0", features = ["rules-spirv"] }
+[build-dependencies]
+mcpp.plugins = { version = "0.27.0", features = ["rules-spirv"] }
 ```
 
 ```cpp

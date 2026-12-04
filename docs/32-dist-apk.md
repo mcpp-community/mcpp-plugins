@@ -26,8 +26,8 @@ Every path option is relative to the manifest or absolute.
 Both features imply `dist-apk`, so a project names them in its place:
 
 ```toml
-[build-dependencies.mcpp]
-plugins = { version = "0.19.0", features = ["dist-apk-kotlin", "dist-apk-maven"], host-module = true }
+[build-dependencies]
+mcpp.plugins = { version = "0.19.0", features = ["dist-apk-kotlin", "dist-apk-maven"] }
 ```
 
 They are features and not payloads of `dist-apk` because a feature is what a
