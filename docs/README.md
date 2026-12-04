@@ -33,6 +33,7 @@ requires CMake 3.19 or later.
 | `rules-metal` | `mcpp.rules.metal` | 2026.9.8.1 | Compiles `.metal` shaders into Metal libraries with the host's Xcode and deploys them beside the program. | [rules](10-rules.md#rules-metal) |
 | `rules-qt` | `mcpp.rules.qt` | 2026.10.1.3 | Runs `moc`, `uic`, `rcc` and Qt's Linguist tools as actions, links the Qt modules and places their runtime. | [rules-qt](11-rules-qt.md) |
 | `rules-qml` | `mcpp.rules.qml` | 2026.10.1.3; a pack that carries the QML plugins' libraries 2026.11.23.1 | Builds a QML application: each module's `moc`, `qmltyperegistrar`, `qmlcachegen`, `rcc` and `qsb` chain as actions, Qt's QML modules the program imports placed beside it, and a `qt.conf`. Implies `rules-qt`. | [rules-qml](12-rules-qml.md) |
+| `rules-python` | `mcpp.rules.python` | 2026.10.30.1 | Binds a C++23 module's surface to Python as a native CPython extension with nanobind, or as `extern "C"` glue and a `ctypes` wrapper with no Python build dependency. | [rules-python](13-rules-python.md) |
 | `rules-slang` | `mcpp.rules.slang` | 2026.10.1.3 | Compiles Slang (`*.slang`) and embeds or places the result. | [rules](10-rules.md#rules-slang) |
 | `rules-spirv` | `mcpp.rules.spirv` | 2026.10.1.3 | Compiles GLSL and HLSL shader stages to SPIR-V and embeds or places the result. | [rules](10-rules.md#rules-spirv) |
 | `rules-swift` | `mcpp.rules.swift` | 2026.9.8.1 | Compiles a package's `.swift` sources into one module the C and C++ sources call. | [rules](10-rules.md#rules-swift) |
@@ -88,6 +89,7 @@ The first digit is the part, so a number says where a page belongs:
 - [10 — Device and Language Rules](10-rules.md) — `rules-ascendc`, `rules-cuda`, `rules-hip`, `rules-metal`, `rules-slang`, `rules-spirv`, `rules-swift`, `rules-sycl`
 - [11 — `rules-qt`](11-rules-qt.md) — Qt's code generators, modules and runtime; Linguist tools
 - [12 — `rules-qml`](12-rules-qml.md) — a QML application on `rules-qt`
+- [13 — `rules-python`](13-rules-python.md) — a C++23 module's surface reached from Python
 
 ### 2x — Tools
 

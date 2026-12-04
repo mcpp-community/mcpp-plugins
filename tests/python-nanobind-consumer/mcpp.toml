@@ -1,0 +1,40 @@
+# Fixture: `mcpp.rules.python`'s nanobind backend, end to end.
+#
+# `src/fast_ops.cppm` is an ordinary C++23 module. `build.mcpp` states the
+# exports once; the rule writes the NB_MODULE entry, adds the Python SDK's
+# include directory, and copies the linked shared library to the interpreter's
+# EXT_SUFFIX in the staging directory. The dependency's runtime feature compiles
+# nanobind's one runtime translation unit.
+[package]
+name        = "fast-ops"
+namespace   = "example"
+version     = "0.1.0"
+description = "Fixture: a C++23 module bound as a native CPython extension through mcpp.rules.python"
+license     = "Apache-2.0"
+authors     = ["mcpp-community"]
+
+[language]
+standard   = "c++23"
+modules    = true
+import_std = true
+
+[dependencies]
+mcpplibs.mwrap.nanobind = "3.1.0"
+
+# The Python SDK is the project's declaration: this rule reads the
+# payload the graph installed and never requests one itself. A
+# nanobind-m release with the `python-sdk` feature supplies the same
+# default; a nearer statement here keeps the fixture self-contained.
+[xlings.workspace]
+"xim:python" = "3.13.12"
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["rules-python"] }
+
+[build]
+sources = ["src/*.cppm"]
+
+# The extension is linked as an ordinary shared library; the rule's artifact
+# action copies it to `fast_ops<EXT_SUFFIX>`.
+[targets.fast_ops]
+kind = "shared"
