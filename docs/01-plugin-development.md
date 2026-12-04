@@ -51,8 +51,8 @@ mcpp-index refuses such a package.
 **Using L2 from another package.**
 
 ```toml
-[build-dependencies.mcpp]
-plugins = { version = "0.27.0", features = ["plugins-core"], host-module = true, reexport = true }
+[build-dependencies]
+mcpp.plugins = { version = "0.27.0", features = ["plugins-core"], reexport = true }
 ```
 
 `reexport = true` is needed when the plugin's consumers import L2 modules in
@@ -234,7 +234,7 @@ A plugin in this package consists of:
 - a page under `docs/`;
 - a version bump.
 
-A project's own plugin is a module in the project (a path dependency with `host-module = true`) and follows §2 in the same way.
+A project's own plugin is a module in the project (a path dependency in `[build-dependencies]`) and follows §2 in the same way.
 
 ## Optional action progress
 

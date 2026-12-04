@@ -18,8 +18,8 @@ package never reaches the target.
 ## Quick start
 
 ```toml
-[build-dependencies.mcpp]
-plugins = { version = "0.27.0", features = ["rules-spirv"] }
+[build-dependencies]
+mcpp.plugins = { version = "0.27.0", features = ["rules-spirv"] }
 ```
 
 ```cpp

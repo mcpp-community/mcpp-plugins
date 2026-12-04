@@ -23,8 +23,8 @@ Module `mcpp.deps.archive`; engine floor: 2026.10.1.3 (0.19.0, mcpp#755; 2026.9.
 ## `deps-vcpkg`: the libraries a vcpkg manifest names
 
 ```toml
-[build-dependencies.mcpp]
-plugins = { version = "0.19.0", features = ["deps-vcpkg"], host-module = true }
+[build-dependencies]
+mcpp.plugins = { version = "0.19.0", features = ["deps-vcpkg"] }
 ```
 
 ```cpp

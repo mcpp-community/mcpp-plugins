@@ -309,8 +309,8 @@ succeeded either way.
 ### 4.1 Write nothing
 
 ```toml
-[build-dependencies.mcpp]
-plugins = { version = "0.19.0", features = ["deps-cmake"], host-module = true }
+[build-dependencies]
+mcpp.plugins = { version = "0.19.0", features = ["deps-cmake"] }
 ```
 
 The plugin resolves nothing stated, reaches the fourth level, finds `xim:cmake`
