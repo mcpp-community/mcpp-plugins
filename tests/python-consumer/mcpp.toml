@@ -1,0 +1,31 @@
+# Fixture: `mcpp.rules.python`'s ctypes backend end to end, with no Python
+# build dependency.
+#
+# `src/mathlib.cppm` is an ordinary C++23 module; `build.mcpp` declares the
+# Python-facing functions once, and the plugin writes the `extern "C"` glue
+# and `mathlib.py`. The library is built SHARED because Python loads it with
+# `dlopen`; nothing about that changes the module a C++ consumer imports.
+[package]
+name        = "mathlib"
+namespace   = "example"
+version     = "0.1.0"
+description = "Fixture: a C++23 module reached from Python through generated ctypes glue"
+license     = "Apache-2.0"
+authors     = ["mcpp-community"]
+
+[language]
+standard   = "c++23"
+modules    = true
+import_std = true
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["rules-python"] }
+
+[build]
+sources = ["src/*.cppm"]
+
+# `kind = "shared"` rather than `kind = "lib"`: the artifact has to be a real
+# `libmathlib.so`/`mathlib.dll` for `ctypes` to load, and it must be the one
+# image in the process, which `kind = "shared"` states.
+[targets.mathlib]
+kind = "shared"

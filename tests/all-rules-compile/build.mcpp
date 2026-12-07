@@ -18,6 +18,8 @@ import mcpp.rules.sycl;
 import mcpp.tools.embed;
 import mcpp.tools.island;
 import mcpp.tools.steps;
+import mcpp.rules.python;
+import mcpp.plugins.tool;
 import mcpp.dist.appimage;
 import mcpp.dist.wix;
 import mcpp.dist.apple;
@@ -60,6 +62,242 @@ int main() {
     // Same question of the island generator: the one call that writes
     // nothing. `entry_name` is where its only parsing lives.
     ok = ok && mcpp::tools::island::entry_name("int f(int a)") == "f";
+    // And of the Python rule: every pure renderer and both answers of
+    // `validate`, with no disk and no Python SDK. The three declarations are
+    // the two nanobind discovery modes and the ctypes backend.
+    {
+        namespace rp = mcpp::rules::python;
+
+        rp::options ctypes;
+        ctypes.mode         = rp::binding::ctypes;
+        ctypes.python_env   = rp::env::none;
+        ctypes.module_name  = "probe";
+        ctypes.cpp_module   = "probe";
+        ctypes.cpp_namespace = "probe";
+        ctypes.functions = {
+            { "add", "", { { "a", rp::type_kind::i32 }, { "b", rp::type_kind::i32 } },
+              rp::type_kind::i32, "sum" },
+            { "greet", "", { { "name", rp::type_kind::string } },
+              rp::type_kind::string, "" },
+            // A function NAMED `res` returning a string: the generated local
+            // must be `_mcpp_res`, or the call target is shadowed.
+            { "res", "", {}, rp::type_kind::string, "" },
+        };
+        ok = ok && rp::validate(ctypes).has_value();
+        const auto bridge = rp::render_ctypes_bridge(ctypes);
+        const auto wrapper = rp::render_ctypes_wrapper(ctypes);
+        ok = ok && bridge.find("mcpp_py_probe_add") != std::string::npos
+                && bridge.find("extern \"C\"") != std::string::npos
+                && bridge.find("const std::string _mcpp_res =") != std::string::npos
+                && bridge.find("mcpp_py_make_bytes(_mcpp_res)") != std::string::npos
+                && bridge.find("const std::string res =") == std::string::npos
+                && wrapper.find("def add(a: int, b: int) -> int:") != std::string::npos
+                && wrapper.find("def greet(name: str) -> str:") != std::string::npos;
+        ctypes.functions[0].params[1].type = rp::type_kind::void_;
+        ok = ok && !rp::validate(ctypes).has_value();
+        ctypes.functions[0].params[1].type = rp::type_kind::i32;
+
+        rp::options listed;
+        listed.mode          = rp::binding::nanobind;
+        listed.python_env    = rp::env::none;
+        listed.surface       = rp::discovery::explicit_list;
+        listed.module_name   = "probe";
+        listed.cpp_module    = "probe";
+        listed.cpp_namespace = "probe";
+        listed.exports = {
+            { "add", "", "sum", { "a", "b" } },
+            { "greet", "", "", { "name" } },
+        };
+        ok = ok && rp::validate(listed).has_value();
+        const auto entry = rp::render_nanobind_entry(listed);
+        ok = ok && entry.find("#include <mwrap/nanobind/macros.hpp>") != std::string::npos
+                && entry.find("import mcpplibs.mwrap.nanobind.stl;") != std::string::npos
+                && entry.find("NB_MODULE(probe, m)") != std::string::npos
+                && entry.find("m.def(\"add\", &probe::add, nanobind::arg(\"a\"), "
+                              "nanobind::arg(\"b\"), \"sum\");") != std::string::npos
+                && entry.find("import std;") == std::string::npos;
+        // An overloaded function is named by a cast, which already takes an
+        // address: no `&static_cast<`.
+        rp::options overloaded = listed;
+        overloaded.exports = {
+            { "add_as_int", "static_cast<int(*)(int)>(&probe::add)", "", {} },
+        };
+        ok = ok && rp::validate(overloaded).has_value();
+        const auto overloaded_entry = rp::render_nanobind_entry(overloaded);
+        ok = ok && overloaded_entry.find(
+                       "m.def(\"add_as_int\", static_cast<int(*)(int)>(&probe::add));")
+                       != std::string::npos
+                && overloaded_entry.find("&static_cast<") == std::string::npos;
+        const auto stub = rp::render_pyi_stub(listed);
+        ok = ok && stub.find("def add(a: Any, b: Any) -> Any: ...") != std::string::npos
+                && stub.find("def greet(name: Any) -> Any: ...") != std::string::npos;
+        listed.exports.clear();
+        ok = ok && !rp::validate(listed).has_value();
+        listed.exports = { { "add", "", "", { "a", "b" } } };
+
+        rp::options reflected;
+        reflected.mode       = rp::binding::nanobind;
+        reflected.python_env = rp::env::none;
+        reflected.surface    = rp::discovery::reflect;
+        reflected.module_name = "probe";
+        reflected.cpp_module  = "example.probe";
+        ok = ok && rp::validate(reflected).has_value();
+        const auto reflected_entry = rp::render_nanobind_entry(reflected);
+        ok = ok && reflected_entry.find("#include <meta>") != std::string::npos
+                && reflected_entry.find("std::meta::members_of(^^probe") != std::string::npos
+                && reflected_entry.find("template for (constexpr auto member : members)") != std::string::npos
+                && reflected_entry.find("&[:member:]") != std::string::npos;
+        reflected.cpp_module.clear();
+        reflected.cpp_namespace.clear();
+        ok = ok && !rp::validate(reflected).has_value();
+
+        // Names that are valid Python but would shadow the wrapper's imports,
+        // builtins or the bridge's C++ parameters are safe by construction.
+        rp::options collision = ctypes;
+        collision.module_name = "collision";
+        collision.library_name = "collision_core";
+        collision.symbol_prefix = "acme_";
+        collision.deploy_to = "pkg/sub";
+        collision.functions = {
+            { "collide", "", {
+                  { "len", rp::type_kind::i32 },
+                  { "ctypes", rp::type_kind::string },
+                  { "res", rp::type_kind::i32 },
+                  { "sys", rp::type_kind::i32 },
+              }, rp::type_kind::i32, "" },
+        };
+        ok = ok && rp::validate(collision).has_value();
+        const auto collision_bridge = rp::render_ctypes_bridge(collision);
+        const auto collision_wrapper = rp::render_ctypes_wrapper(collision);
+        ok = ok && collision_bridge.find("acme_collide") != std::string::npos
+                && collision_bridge.find("_mcpp_p0") != std::string::npos
+                && collision_bridge.find("_mcpp_p3") != std::string::npos
+                && collision_wrapper.find("import ctypes as _mcpp_ctypes") != std::string::npos
+                && collision_wrapper.find("import builtins as _mcpp_builtins") != std::string::npos
+                && collision_wrapper.find("_mcpp_builtins.len") != std::string::npos
+                && collision_wrapper.find("_mcpp_ctypes.c_int32") != std::string::npos
+                && collision_wrapper.find("_load_library(\"collision_core\")") != std::string::npos
+                // Deployed two directories below the artifact, the wrapper
+                // searches the directories that lead back to the library.
+                && collision_wrapper.find("_HERE / \"..\" / \"..\"") != std::string::npos;
+        collision.deploy_to = "../outside";
+        ok = ok && !rp::validate(collision).has_value();
+        collision.deploy_to = "pkg";
+        collision.functions[0].params[0].name = "class";
+        ok = ok && !rp::validate(collision).has_value();
+        collision.functions[0].params[0].name = "template";
+        ok = ok && !rp::validate(collision).has_value();
+        collision.functions[0].params[0].name = "len";
+        collision.functions[0].name = "return";
+        ok = ok && !rp::validate(collision).has_value();
+
+        // Every stated option is part of the plan-time contract.
+        rp::options manual;
+        manual.mode         = rp::binding::nanobind;
+        manual.python_env   = rp::env::none;
+        manual.surface      = rp::discovery::manual;
+        manual.module_name  = "probe";
+        manual.manual_entry = "entry.cpp";
+        ok = ok && rp::validate(manual).has_value();
+        ok = ok && rp::render_nanobind_entry(manual).empty();
+        manual.manual_entry.clear();
+        ok = ok && !rp::validate(manual).has_value();
+
+        rp::options cross = listed;
+        cross.python_env = rp::env::none;
+        cross.python_include_dir = "/opt/python/include/python3.13";
+        cross.ext_suffix = ".cpython-313-x86_64-linux-gnu.so";
+        ok = ok && rp::validate(cross).has_value();
+
+        rp::options stubbed = listed;
+        stubbed.import_stl = false;
+        stubbed.emit_stub = false;
+        ok = ok && rp::validate(stubbed).has_value();
+        const auto stubbed_entry = rp::render_nanobind_entry(stubbed);
+        ok = ok && stubbed_entry.find("mcpplibs.mwrap.nanobind.stl") == std::string::npos;
+
+        rp::options invalid = listed;
+        invalid.module_name = "1bad";
+        ok = ok && !rp::validate(invalid).has_value();
+        invalid = listed;
+        invalid.ext_suffix = "so";
+        ok = ok && !rp::validate(invalid).has_value();
+
+        // A stated interpreter is resolved once and is never replaced by the
+        // shared environment, xim:python, uv or PATH when it fails. There is
+        // no request pass: `rules-python` never asks for `xim:python`.
+        rp::options explicit_bad = listed;
+        explicit_bad.python_env = rp::env::auto_;
+        explicit_bad.python = mcpp::plugins::tool::program("/definitely/not/a/python");
+        explicit_bad.register_with_build = false;
+        const auto explicit_out = rp::emit(explicit_bad);
+        ok = ok && !explicit_out.ok;
+
+        // Headers-only cross compilation writes its files, runs no
+        // interpreter and registers nothing.
+        const std::string fake_include =
+            std::string(mcpp::out_dir()) + "/fake-python/include";
+        std::error_code fake_ec;
+        std::filesystem::create_directories(fake_include, fake_ec);
+        std::ofstream(fake_include + "/Python.h") << "/* a stub for emit() */\n";
+        rp::options headers = listed;
+        headers.module_name = "headers_only";
+        headers.python_include_dir = fake_include;
+        headers.ext_suffix = ".cpython-313-x86_64-linux-gnu.so";
+        headers.register_with_build = false;
+        headers.emit_stub = false;
+        const auto headers_out = rp::emit(headers);
+        ok = ok && headers_out.ok
+                && headers_out.python_executable.empty()
+                && headers_out.python_include_dir == fake_include
+                && !headers_out.entry_cpp.empty()
+                && headers_out.python_file.empty()
+                && headers_out.extension_file.empty();
+
+        // The CI precedence step states both a shared pair and a distinct
+        // explicit pair. An explicit pair wins; a failing stated interpreter
+        // does not fall back to the shared one. A second run states only a
+        // failing `MCPP_PYTHON_EXECUTABLE`, which must be refused rather than
+        // replaced by xim:python, uv or PATH.
+        if (const char* flag = std::getenv("MCPP_TEST_PYTHON_PRECEDENCE"); flag && *flag) {
+            if (const char* stated = std::getenv("MCPP_TEST_PYTHON_INCLUDE_DIR"); stated && *stated) {
+                const char* shared_include = std::getenv("MCPP_PYTHON_INCLUDE_DIR");
+                if (shared_include && *shared_include) {
+                    rp::options shared = listed;
+                    shared.python_env = rp::env::auto_;
+                    shared.python_include_dir = stated;
+                    shared.ext_suffix = ".cpython-313-x86_64-linux-gnu.so";
+                    shared.register_with_build = false;
+                    const auto shared_out = rp::emit(shared);
+                    ok = ok && shared_out.ok
+                            && shared_out.python_include_dir == stated;
+
+                    rp::options refused = listed;
+                    refused.python_env = rp::env::auto_;
+                    refused.python = mcpp::plugins::tool::program("/definitely/not/a/python");
+                    refused.register_with_build = false;
+                    const auto refused_out = rp::emit(refused);
+                    ok = ok && !refused_out.ok;
+
+                    // With no stated option, the shared pair is headers-only:
+                    // it must succeed without an interpreter.
+                    rp::options from_env = listed;
+                    from_env.python_env = rp::env::auto_;
+                    from_env.register_with_build = false;
+                    const auto from_env_out = rp::emit(from_env);
+                    ok = ok && from_env_out.ok
+                            && from_env_out.python_executable.empty()
+                            && from_env_out.python_include_dir == shared_include;
+                }
+            }
+        }
+        if (const char* strict = std::getenv("MCPP_TEST_PYTHON_STRICT_ENV"); strict && *strict) {
+            rp::options from_env = listed;
+            from_env.python_env = rp::env::auto_;
+            from_env.register_with_build = false;
+            ok = ok && !rp::emit(from_env).ok;
+        }
+    }
     // And of the step programs: what the backend renders, which writes
     // nothing itself. A value keeps its space and semicolon, and a list built
     // when the step runs follows the command's own arguments.

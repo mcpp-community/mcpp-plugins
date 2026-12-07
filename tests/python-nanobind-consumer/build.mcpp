@@ -1,0 +1,35 @@
+// Fixture build program: the explicit export list, no changes to the module.
+import std;
+import mcpp;
+import mcpp.rules.python;
+
+namespace py = mcpp::rules::python;
+
+int main() {
+    py::options opt;
+    opt.mode          = py::binding::nanobind;
+    opt.python_env    = py::env::auto_;
+    opt.surface       = py::discovery::explicit_list;
+    opt.module_name   = "fast_ops";
+    opt.cpp_module    = "fast_ops";
+    opt.cpp_namespace = "fast_ops";
+
+    opt.exports = {
+        { "add", "", "Add two integers.", { "a", "b" } },
+        { "mul", "", "Multiply two doubles.", { "a", "b" } },
+        { "is_even", "", "Whether an integer is even.", { "n" } },
+        { "greet", "", "Greet a name (UTF-8).", { "name" } },
+        { "doubled", "", "Double every element of a list.", { "values" } },
+        { "raise_if_negative", "", "Raise ValueError for a negative value.", { "value" } },
+    };
+
+    const auto out = py::emit(opt);
+    if (!out.ok) return 1;
+    // The project declares `[xlings.workspace] "xim:python"`; this rule reads
+    // that payload and never requests one itself, so there is no request pass
+    // and no `pending` pass to return from.
+    if (out.extension_file.empty()) return 1;
+    if (out.python_file.empty()) return 1;
+    std::cout << out.extension_file << "\n" << out.python_file << "\n";
+    return 0;
+}

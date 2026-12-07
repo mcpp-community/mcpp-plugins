@@ -1,0 +1,28 @@
+// Fixture build program: no export list at all. `discovery::reflect` walks the
+// exported namespace of `fast_ops` and binds each free function.
+import std;
+import mcpp;
+import mcpp.rules.python;
+
+namespace py = mcpp::rules::python;
+
+int main() {
+    py::options opt;
+    opt.mode        = py::binding::nanobind;
+    opt.python_env  = py::env::auto_;
+    opt.surface     = py::discovery::reflect;
+    opt.module_name = "fast_ops";
+    opt.cpp_module  = "fast_ops";
+    // cpp_namespace is deliberately empty: the rule derives `fast_ops` from
+    // the C++ module's final segment.
+
+    const auto out = py::emit(opt);
+    if (!out.ok) return 1;
+    // The SDK comes from the graph, through `mcpplibs.mwrap.nanobind`; this
+    // rule never requests `xim:python` itself.
+    if (out.extension_file.empty()) return 1;
+    // A reflected surface states no export names, so no .pyi is generated.
+    if (!out.python_file.empty()) return 1;
+    std::cout << out.extension_file << "\n";
+    return 0;
+}
