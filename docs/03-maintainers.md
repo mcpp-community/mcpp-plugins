@@ -41,3 +41,9 @@ recommendation from an existing maintainer of a related plugin supports it.
 The original author of a plugin accepted into this repository becomes the
 plugin's maintainer; bug fixes and improvements are always welcome before any
 application.
+
+A maintainer's acceptance adds a row to the Maintainers table of the
+[README](../README.md#maintainers), and a CODEOWNERS row for the plugin's module
+and its `tests/<plugin>-*/` fixtures, with write access to the repository
+([04](04-branch-protection.md#who-reviews)). The maintainer then reviews changes
+to the plugin together with the package owner.

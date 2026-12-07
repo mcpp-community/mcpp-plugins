@@ -1,0 +1,50 @@
+{
+  "name": "main-branch-protect",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["~DEFAULT_BRANCH"],
+      "exclude": []
+    }
+  },
+  "bypass_actors": [
+    {
+      "actor_id": 38786181,
+      "actor_type": "User",
+      "bypass_mode": "pull_request"
+    }
+  ],
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "required_linear_history" },
+    { "type": "required_signatures" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 1,
+        "require_code_owner_review": true,
+        "dismiss_stale_reviews_on_push": true,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": true,
+        "allowed_merge_methods": ["squash"]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          { "context": "consumers (linux x86_64)", "integration_id": 15368 },
+          { "context": "deps without Visual Studio (windows x86_64, managed msvc)", "integration_id": 15368 },
+          { "context": "editor (linux x86_64, clangd + libstdc++)", "integration_id": 15368 },
+          { "context": "llvm (linux x86_64, clang + libc++)", "integration_id": 15368 },
+          { "context": "rules (macos arm64)", "integration_id": 15368 },
+          { "context": "rules (windows x86_64)", "integration_id": 15368 }
+        ]
+      }
+    }
+  ]
+}
