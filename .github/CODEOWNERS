@@ -12,3 +12,9 @@
 /tests/                         @Sunrisepeak
 /docs/                          @Sunrisepeak
 /.github/                       @Sunrisepeak
+
+# Per-plugin rows: a plugin's maintainer owns its module and its fixtures
+# together with the package owner. The last matching row wins, so these stay
+# below the per-area rows and name both owners.
+/rules/python.cppm              @Sunrisepeak @Shinonome-Ryoko14
+/tests/python-*/                @Sunrisepeak @Shinonome-Ryoko14

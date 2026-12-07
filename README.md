@@ -111,4 +111,5 @@ them, maintain one or more of them:
 | maintainer | plugins primarily maintained |
 |---|---|
 | [@Sunrisepeak](https://github.com/Sunrisepeak) | primary maintainer of the project |
+| [@Shinonome-Ryoko14](https://github.com/Shinonome-Ryoko14) | [`rules-python`](docs/13-rules-python.md) |
 | [apply to become a maintainer](https://github.com/mcpp-community/mcpp-plugins/issues/new?template=maintainer-application.yml) | [which plugins the repository takes, what the role is, and how to apply](docs/03-maintainers.md) |
