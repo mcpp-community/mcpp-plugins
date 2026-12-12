@@ -26,7 +26,9 @@ set -eu
 MCPP="${MCPP:-mcpp}"
 NAME=AppFrameworkConsumer
 EXE=app-framework-consumer
-DYLIB=libapp-framework-dep.dylib
+# The dependency `mcpp.app-framework-dep` is linked shared; its library is named by its package's
+# qualified name (mcpp 2026.12.x, mcpp#975): `libmcpp_app-framework-dep.dylib`.
+DYLIB=libmcpp_app-framework-dep.dylib
 fail() { echo "FAIL: $1"; shift; for f in "$@"; do echo "--- $f ---"; cat "$f" 2>/dev/null; done; exit 1; }
 reading() { printf 'READING %s: %s\n' "$1" "$2"; }
 packed() { sed -n 's/^ *Packed //p' "$1" | tail -1; }

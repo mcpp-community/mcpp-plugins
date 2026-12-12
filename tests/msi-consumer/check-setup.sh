@@ -41,7 +41,7 @@ echo "ok: $(basename "$bundle") beside $(basename "$msi")"
 # ── 2. the MSI inside the bundle ───────────────────────────────────────────
 echo "== 2. the bundle carries the MSI =="
 "$MCPP" self env > setup-env.log
-home=$(awk -F'= *' '/^MCPP_HOME/{print $2; exit}' setup-env.log | tr -d '\r')
+home=$(awk -F'= *' '/^[[:space:]]*MCPP_HOME[[:space:]]*=/{print $2; exit}' setup-env.log | tr -d '\r')
 [ -n "$home" ] || fail "could not read MCPP_HOME" setup-env.log
 command -v cygpath > /dev/null && home=$(cygpath -u "$home")
 wix="$home/registry/data/xpkgs/xim-x-wix/5.0.2-1/tool/tools/net6.0/any/wix.exe"
