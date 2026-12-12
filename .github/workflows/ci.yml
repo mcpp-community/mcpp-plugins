@@ -2255,7 +2255,8 @@ jobs:
           curl -L -fsS --retry 3 --retry-all-errors -o mcpp.pkg \
             "https://github.com/mcpp-community/mcpp/releases/download/v${MCPP_BOOTSTRAP}/mcpp-${MCPP_BOOTSTRAP}-${{ matrix.asset }}"
           case "${{ matrix.asset }}" in
-            *.zip) unzip -q mcpp.pkg ;;
+            # The runner image may have no unzip; 7-Zip is on every Windows image.
+            *.zip) if command -v unzip > /dev/null; then unzip -q mcpp.pkg; else 7z x -y mcpp.pkg > /dev/null; fi ;;
             *)     tar -xzf mcpp.pkg ;;
           esac
           dir="mcpp-${MCPP_BOOTSTRAP}-${{ matrix.dir-suffix }}"
@@ -3086,7 +3087,8 @@ jobs:
           curl -L -fsS --retry 3 --retry-all-errors -o mcpp.pkg \
             "https://github.com/mcpp-community/mcpp/releases/download/v${MCPP_BOOTSTRAP}/mcpp-${MCPP_BOOTSTRAP}-windows-x86_64.zip"
           case "windows-x86_64.zip" in
-            *.zip) unzip -q mcpp.pkg ;;
+            # The runner image may have no unzip; 7-Zip is on every Windows image.
+            *.zip) if command -v unzip > /dev/null; then unzip -q mcpp.pkg; else 7z x -y mcpp.pkg > /dev/null; fi ;;
             *)     tar -xzf mcpp.pkg ;;
           esac
           dir="mcpp-${MCPP_BOOTSTRAP}-windows-x86_64"
