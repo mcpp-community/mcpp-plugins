@@ -38,7 +38,7 @@ packed() { sed -n 's/^ *Packed //p' "$1" | tail -1; }
 unset APK_LIBS_UNSIGNED APK_LIBS_CONFLICT APK_LIBS_MAVEN APK_LIBS_MAVEN_MORE MCPP_DIST_APK_MAVEN || true
 
 "$MCPP" self env > libs-env.log
-MCPP_HOME_DIR=$(awk -F'= *' '/^MCPP_HOME/{print $2; exit}' libs-env.log)
+MCPP_HOME_DIR=$(awk -F'= *' '/^[[:space:]]*MCPP_HOME[[:space:]]*=/{print $2; exit}' libs-env.log)
 [ -n "$MCPP_HOME_DIR" ] || fail "could not read MCPP_HOME" libs-env.log
 XPKGS="$MCPP_HOME_DIR/registry/data/xpkgs"
 tool() {

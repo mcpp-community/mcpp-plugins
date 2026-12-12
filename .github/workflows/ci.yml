@@ -1858,7 +1858,7 @@ jobs:
           # the first match. Written the same way on every platform so the two
           # jobs cannot drift.
           "$MCPP" self env > mcpp-env.txt
-          HOME_DIR=$(awk -F'= *' '/^MCPP_HOME/{print $2; exit}' mcpp-env.txt)
+          HOME_DIR=$(awk -F'= *' '/^[[:space:]]*MCPP_HOME[[:space:]]*=/{print $2; exit}' mcpp-env.txt)
           [ -n "$HOME_DIR" ] || { echo "FAIL: could not read MCPP_HOME"; cat mcpp-env.txt; exit 1; }
           echo "clearing provisioning stamps under $HOME_DIR"
           rm -rf "$HOME_DIR/provisioned"
@@ -2947,7 +2947,7 @@ jobs:
           # mcpp died with `internal: unhandled exception: failed to write
           # formatted output` and exit 70. A file has no reader to disappear.
           "$MCPP" self env > env.txt
-          HOME_DIR=$(awk -F'= *' '/^MCPP_HOME/{print $2; exit}' env.txt)
+          HOME_DIR=$(awk -F'= *' '/^[[:space:]]*MCPP_HOME[[:space:]]*=/{print $2; exit}' env.txt)
           test -n "$HOME_DIR" || { echo "FAIL: mcpp self env named no MCPP_HOME"; cat env.txt; exit 1; }
           rm -rf "$HOME_DIR/provisioned" target
           "$MCPP" build > prov.log 2>&1

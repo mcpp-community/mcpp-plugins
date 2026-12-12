@@ -23,7 +23,7 @@ fail() { echo "FAIL: $1"; shift; for f in "$@"; do echo "--- $f ---"; cat "$f" 2
 packed() { sed -n 's/^ *Packed //p' "$1" | tail -1; }
 
 "$MCPP" self env > graph-env.log
-MCPP_HOME_DIR=$(awk -F'= *' '/^MCPP_HOME/{print $2; exit}' graph-env.log)
+MCPP_HOME_DIR=$(awk -F'= *' '/^[[:space:]]*MCPP_HOME[[:space:]]*=/{print $2; exit}' graph-env.log)
 [ -n "$MCPP_HOME_DIR" ] || fail "could not read MCPP_HOME" graph-env.log
 BT=$(find "$MCPP_HOME_DIR/registry/data/xpkgs/xim-x-android-build-tools" -mindepth 1 -maxdepth 1 -type d | head -1)
 AAPT2="$BT/aapt2"
