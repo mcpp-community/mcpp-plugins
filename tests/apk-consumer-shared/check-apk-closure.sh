@@ -33,7 +33,7 @@ fail() { echo "FAIL: $1"; shift; for f in "$@"; do echo "--- $f ---"; cat "$f" 2
 packed() { sed -n 's/^ *Packed //p' "$1" | tail -1; }
 
 "$MCPP" self env > closure-env.log
-MCPP_HOME_DIR=$(awk -F'= *' '/^MCPP_HOME/{print $2; exit}' closure-env.log)
+MCPP_HOME_DIR=$(awk -F'= *' '/^[[:space:]]*MCPP_HOME[[:space:]]*=/{print $2; exit}' closure-env.log)
 [ -n "$MCPP_HOME_DIR" ] || fail "could not read MCPP_HOME" closure-env.log
 XPKGS="$MCPP_HOME_DIR/registry/data/xpkgs"
 
@@ -65,7 +65,7 @@ for n in 1 2; do
         APKSIGNER=$(tool android-build-tools bin/apksigner) || fail "no apksigner under $XPKGS/xim-x-android-build-tools"
     fi
     lists "$apk" "closure-list$n.log"
-    for f in lib/x86_64/libapk-consumer-shared.so lib/x86_64/libapk-consumer-dep.so \
+    for f in lib/x86_64/libapk-consumer-shared.so lib/x86_64/libmcpp_apk-consumer-dep.so \
              lib/x86_64/libc++_shared.so; do
         grep -qxF "$f" "closure-list$n.log" || fail "the APK of pack $n does not list $f" "closure-list$n.log"
     done
@@ -80,7 +80,7 @@ apk=$(packed closure-multi.log)
 [ -f "$apk" ] || fail "the two-triple pack reported no APK" closure-multi.log
 lists "$apk" closure-multi-list.log
 for abi in x86_64 arm64-v8a; do
-    for f in libapk-consumer-shared.so libapk-consumer-dep.so libc++_shared.so; do
+    for f in libapk-consumer-shared.so libmcpp_apk-consumer-dep.so libc++_shared.so; do
         grep -qxF "lib/$abi/$f" closure-multi-list.log \
             || fail "the two-triple APK does not list lib/$abi/$f" closure-multi-list.log
     done
@@ -101,7 +101,7 @@ case "$aab" in *.aab) ;; *) fail "the aab pack reported '$aab', not an .aab" clo
 BUNDLETOOL=$(tool bundletool bin/bundletool) || fail "no bundletool under $XPKGS/xim-x-bundletool"
 lists "$aab" closure-aab-list.log
 for f in BundleConfig.pb base/manifest/AndroidManifest.xml base/resources.pb \
-         base/lib/x86_64/libapk-consumer-shared.so base/lib/x86_64/libapk-consumer-dep.so \
+         base/lib/x86_64/libapk-consumer-shared.so base/lib/x86_64/libmcpp_apk-consumer-dep.so \
          base/lib/x86_64/libc++_shared.so base/assets/mcpp-run.json; do
     grep -qxF "$f" closure-aab-list.log || fail "the bundle does not list $f" closure-aab-list.log
 done
@@ -114,7 +114,7 @@ work=$(mktemp -d)
     > closure-build-apks.log 2>&1 || fail "bundletool build-apks --mode=universal failed" closure-build-apks.log
 (cd "$work" && "$JAR" xf universal.apks universal.apk) || fail "the .apks set carries no universal.apk"
 lists "$work/universal.apk" closure-universal-list.log
-grep -qxF lib/x86_64/libapk-consumer-dep.so closure-universal-list.log \
+grep -qxF lib/x86_64/libmcpp_apk-consumer-dep.so closure-universal-list.log \
     || fail "the universal APK does not carry the dependency's library" closure-universal-list.log
 echo "ok: the bundle validates, is signed, and yields a universal APK with the dependency's library"
 

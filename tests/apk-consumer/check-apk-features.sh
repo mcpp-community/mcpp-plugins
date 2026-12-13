@@ -16,7 +16,7 @@ TARGET=x86_64-linux-android
 fail() { echo "FAIL: $1"; shift; for f in "$@"; do echo "--- $f ---"; cat "$f" 2>/dev/null; done; exit 1; }
 
 "$MCPP" self env > mcpp-env.txt
-MCPP_HOME_DIR=$(awk -F'= *' '/^MCPP_HOME/{print $2; exit}' mcpp-env.txt)
+MCPP_HOME_DIR=$(awk -F'= *' '/^[[:space:]]*MCPP_HOME[[:space:]]*=/{print $2; exit}' mcpp-env.txt)
 [ -n "$MCPP_HOME_DIR" ] || fail "could not read MCPP_HOME" mcpp-env.txt
 BT=$(find "$MCPP_HOME_DIR/registry/data/xpkgs/xim-x-android-build-tools" -mindepth 1 -maxdepth 1 -type d | head -1)
 AAPT2="$BT/aapt2"

@@ -1,7 +1,7 @@
 [package]
 name        = "plugins"
 namespace   = "mcpp"
-version     = "0.28.0"
+version     = "0.29.0"
 # The first mcpp release that speaks protocol 17 (SPEC-013, mcpp#847): the
 # platform's directives `mcpp.plugins.platform` states (`link_driver`,
 # `link_input`, `artifact_name`, `seal`, `run_host`), the `platform` phase, and
@@ -101,9 +101,10 @@ sources = ["src/declare.cppm", "src/toolset.cppm", "src/fs.cppm", "src/tool.cppm
 # docs/01-plugin-development.md §4). 0.4.5 (0.26.1) accepts openkal 0.24 to 0.26,
 # so a graph whose openkal is 0.26 (openkal-platform 0.31's version group) holds
 # the plugins, and its start is bounded by the environment alone (mcpp#958);
-# 0.4.4 (0.22.1) accepted 0.24 and 0.25, and 0.4.0 named openkal 0.24.0 alone.
+# 0.4.4 (0.22.1) accepted 0.24 and 0.25, and 0.4.0 named openkal 0.24.0 alone. 0.4.14 (0.29.0)
+# is written against openkal 0.27, the group of openkal-platform 0.33.
 [feature-deps.plugins-core]
-mcpplibs.os = "0.4.5"
+mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/converge" }   # "0.4.14" once released
 
 # `mcpp.plugins.toolchain` -- the builders a root build program states its
 # build toolchain with, in the toolchain phase of a project whose `[toolchain]`
@@ -368,7 +369,7 @@ sources = ["src/progress.cppm", "src/progress_writer.cppm"]
 # Since 0.3.1 a name in Windows' long spelling is the name it spells (the progress channel's path may
 # be one). One release, the one mcpp's own modules name, so a build is the same at any later time.
 [feature-deps.plugins-progress]
-mcpplibs.os = "0.4.5"
+mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/converge" }   # "0.4.14" once released
 
 [features.deps-cmake]
 sources = ["deps/cmake.cppm"]
