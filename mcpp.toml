@@ -104,7 +104,7 @@ sources = ["src/declare.cppm", "src/toolset.cppm", "src/fs.cppm", "src/tool.cppm
 # 0.4.4 (0.22.1) accepted 0.24 and 0.25, and 0.4.0 named openkal 0.24.0 alone. 0.4.14 (0.29.0)
 # is written against openkal 0.27, the group of openkal-platform 0.33.
 [feature-deps.plugins-core]
-mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/converge" }   # "0.4.14" once released
+mcpplibs.os = "0.4.14"
 
 # `mcpp.plugins.toolchain` -- the builders a root build program states its
 # build toolchain with, in the toolchain phase of a project whose `[toolchain]`
@@ -369,7 +369,7 @@ sources = ["src/progress.cppm", "src/progress_writer.cppm"]
 # Since 0.3.1 a name in Windows' long spelling is the name it spells (the progress channel's path may
 # be one). One release, the one mcpp's own modules name, so a build is the same at any later time.
 [feature-deps.plugins-progress]
-mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/converge" }   # "0.4.14" once released
+mcpplibs.os = "0.4.14"
 
 [features.deps-cmake]
 sources = ["deps/cmake.cppm"]
