@@ -1,0 +1,16 @@
+import std;
+import mcpp;
+import mcpp.dist.deb;
+import mcpp.dist.rpm;
+
+int main() {
+    // The same call serves a program and a library: the member reads
+    // `mcpp-package.json` from the staged tree and lays out a library package
+    // by the distribution's library convention.
+    mcpp::dist::linux_package::options opt;
+    opt.target     = "mathkit";
+    opt.description = "Fixture: packages a shared library as a deb and an rpm";
+    // A package the machine provides, which CI reads back from the package.
+    opt.depends    = {"bash"};
+    return mcpp::dist::deb::generate(opt) && mcpp::dist::rpm::generate(opt) ? 0 : 1;
+}

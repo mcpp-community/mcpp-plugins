@@ -43,8 +43,8 @@ requires CMake 3.19 or later.
 | `tools-island` | `mcpp.tools.island` | 2026.9.7.1 | Generates the `extern "C"` boundary and the C++ module of a code island. | [tools-island](21-tools-island.md) |
 | `tools-steps` | `mcpp.tools.steps` | 2026.10.1.3 | Describes an action whose work is more than one command as portable operations a backend runs; implied by `dist-apk` and `dist-apple`. | [tools-steps](22-tools-steps.md) |
 | `dist-appimage` | `mcpp.dist.appimage` | 2026.10.1.3 | Turns the tree `mcpp pack` stages into an AppImage (Linux). | [dist](30-dist.md#dist-appimage) |
-| `dist-deb` | `mcpp.dist.deb` | 2026.10.30.1 | Installs the staged tree under `/opt/<name>` with a launcher, a desktop entry and an icon, as a Debian package (Linux targets). | [dist](30-dist.md#dist-deb-and-dist-rpm) |
-| `dist-rpm` | `mcpp.dist.rpm` | 2026.10.30.1 | The same installation as an RPM package (Linux targets). | [dist](30-dist.md#dist-deb-and-dist-rpm) |
+| `dist-deb` | `mcpp.dist.deb` | 2026.10.30.1; library packages need the engine that dispatches a library's staged tree | A Debian package (Linux targets): a program under `/opt/<name>` with a launcher, desktop entry and icon, or a library in Debian's library directories (`/usr/lib/<multiarch>/`, `/usr/include/`). | [dist](30-dist.md#dist-deb-and-dist-rpm) |
+| `dist-rpm` | `mcpp.dist.rpm` | 2026.10.30.1; library packages need the engine that dispatches a library's staged tree | The same program and library packaging as RPM (Linux targets), with libraries in `/usr/lib64/` or `/usr/lib/`. | [dist](30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-wix` | `mcpp.dist.wix` | 2026.10.1.3 | Builds an MSI of the staged tree, and a Burn bundle chaining it (Windows). | [dist](30-dist.md#dist-wix) |
 | `dist-apple` | `mcpp.dist.apple` | 2026.9.14.2 | Lays out a macOS or iOS application bundle, signs it and writes a disk image. | [dist-apple](31-dist-apple.md) |
 | `dist-web` | `mcpp.dist.web` | 2026.9.13.1 | Copies a `wasm32-emscripten` program and its files into a web directory with an `index.html`. | [dist](30-dist.md#dist-web) |

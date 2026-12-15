@@ -1,4 +1,4 @@
-// mcpp.dist.linux_package -- a staged program becomes a deb or an rpm.
+// mcpp.dist.linux_package -- a staged program or library becomes a deb or an rpm.
 //
 // ONE MODULE FOR TWO FORMATS, BECAUSE THE TWO DIFFER ONLY IN THE WRITER.
 // `dist-deb` and `dist-rpm` place the same files at the same paths; what a
@@ -8,13 +8,18 @@
 // one description, so neither member depends on the host's `dpkg-deb` or
 // `rpmbuild` and both run on every host the `xim:nfpm` payload exists for.
 //
-// THE CLOSURE GOES UNDER A PRIVATE PREFIX. `mcpp pack` stages the program,
-// the libraries it loads, and its launcher as one relocatable tree. The
-// package installs that tree as it is below `/opt/<package>` and adds
-// `/usr/bin/<package>`, which execs the tree's launcher, a desktop entry, and
-// an icon. Distribution-style packaging -- one file per FHS directory and
-// dependencies on the distribution's own library packages -- needs a mapping
-// from each staged library to the package that provides it on each
+// TWO STAGED TREES, TWO STANDARD LAYOUTS. `mcpp pack` stages a program as one
+// relocatable tree with its closure and launcher, and stages a library as the
+// interface, headers, shared library and metadata a distribution's library
+// package carries. The format is chosen from the staged package's own
+// metadata, not an option: a program's tree goes under `/opt/<package>` with
+// `/usr/bin/<package>`, a desktop entry and an icon; a library's tree goes to
+// the distribution's library directories -- `/usr/lib/<multiarch>/` for a deb
+// (`/usr/lib64/` for an rpm) with `pkgconfig` and `cps` beside the library,
+// `/usr/include/` for headers, and `/usr/include/<name>/` for module
+// interfaces -- with no launcher, desktop entry or icon, and none of the
+// package's own metadata files installed. A distribution-style package needs
+// a mapping from each staged library to the package that provides it on each
 // distribution, which nothing here can know; the project states the packages
 // it relies on in `options::depends` instead.
 //
@@ -38,13 +43,15 @@ export namespace mcpp::dist::linux_package {
 // ─── Options ───────────────────────────────────────────────────────────────
 
 struct options {
-    // The program target the package installs. Empty means the package name.
+    // The program or library target the package installs. Empty means the
+    // package name.
     std::string target;
 
-    // The package's own name, which is also `/opt/<name>`, `/usr/bin/<name>`,
-    // and the desktop entry's file name. Empty derives it from `[package]
-    // name`: lowercase, with every character a Debian package name cannot
-    // carry replaced by `-`.
+    // The package's own name. For a program it is also `/opt/<name>`,
+    // `/usr/bin/<name>`, and the desktop entry's file name; for a library it
+    // names the directory module interfaces install under `/usr/include/<name>/`.
+    // Empty derives it from `[package] name`: lowercase, with every character
+    // a Debian package name cannot carry replaced by `-`.
     std::string name;
 
     // Control fields. Each empty one comes from `[package]`.
@@ -61,7 +68,8 @@ struct options {
     std::vector<std::string> depends;
 
     // The desktop entry. `desktop = false` installs none, for a program that
-    // is not started from a desktop.
+    // is not started from a desktop. A library package installs no desktop
+    // entry or icon, so these fields apply only to a program.
     bool desktop = true;
     std::string app_name;                 // `Name=`; default: the package name
     std::vector<std::string> categories;  // default: `Utility`
@@ -70,7 +78,9 @@ struct options {
     // package, which a desktop resolves to its generic icon.
     std::string icon;
 
-    // The install prefix of the staged tree. Empty means `/opt/<name>`.
+    // The install prefix of a program's staged tree. Empty means `/opt/<name>`.
+    // A library package installs into the distribution's directory layout, so
+    // this field applies only to a program.
     std::string prefix;
 
     // `nfpm`. Default: the `xim:nfpm` payload this feature declares.
@@ -206,6 +216,90 @@ inline std::string launcher_in(const std::string& stage, const std::string& targ
     return {};
 }
 
+// What the staged tree says it is. A library package is recognised from
+// `mcpp-package.json` (kind or mode is `library`), so the same build program
+// packs a program and a library without a mode option.
+struct staged_package {
+    bool                           present = false;
+    bool                           library = false;
+    std::string                    leg;
+    mcpp::plugins::package::info   info;
+};
+
+inline staged_package read_staged(const std::string& stage) {
+    staged_package out;
+    auto read = mcpp::plugins::package::read(stage);
+    if (!read) return out;
+    out.present = true;
+    out.info    = std::move(*read);
+    out.library = out.info.kind == "library" || out.info.mode == "library";
+    if (!out.info.legs.empty()) out.leg = out.info.legs.front();
+    return out;
+}
+
+// Debian's multiarch tuple for a target triple, which is also the directory
+// under `/usr/lib`. The common GNU triples already agree; the mismatched ones
+// (`i686`, `powerpc64le`, `arm`) are translated to the name Debian uses.
+inline std::string debian_multiarch(std::string_view triple) {
+    if (triple == "i686-linux-gnu" || triple == "i386-linux-gnu") return "i386-linux-gnu";
+    if (triple == "arm-linux-gnueabihf" || triple == "armv7-linux-gnueabihf" || triple == "armv7a-linux-gnueabihf")
+        return "arm-linux-gnueabihf";
+    if (triple == "powerpc64le-linux-gnu") return "ppc64el-linux-gnu";
+    return std::string(triple);
+}
+
+// Red Hat's library directory: 64-bit architectures carry libraries under
+// `/usr/lib64`, 32-bit ones under `/usr/lib`.
+inline std::string rpm_libdir(std::string_view triple) {
+    const std::string_view arch = triple.substr(0, triple.find('-'));
+    if (arch == "x86_64" || arch == "aarch64" || arch == "riscv64" || arch == "s390x"
+        || arch == "loongarch64" || arch == "powerpc64le" || arch == "ppc64le")
+        return "/usr/lib64";
+    return "/usr/lib";
+}
+
+inline std::string library_libdir(std::string_view format, std::string_view triple) {
+    if (format == "deb") return "/usr/lib/" + debian_multiarch(triple);
+    return rpm_libdir(triple);
+}
+
+// Where one file of a staged library tree installs. `keep = false` with an
+// empty `error` omits a package metadata file a distribution does not install;
+// a non-empty `error` states a staged file the layout has no place for.
+struct placement {
+    bool        keep = false;
+    std::string destination;
+    std::string error;
+};
+
+inline placement place_library_file(std::string_view relative, const std::string& leg,
+                                    const std::string& name, const std::string& libdir) {
+    if (relative == "mcpp.toml" || relative == "mcpp-package.json") return {};
+    if (relative.starts_with("include/"))
+        return {true, "/usr/include/" + std::string(relative.substr(8)), {}};
+    if (relative.starts_with("interface/"))
+        return {true, "/usr/include/" + name + "/" + std::string(relative.substr(10)), {}};
+    if (relative.starts_with("lib/")) {
+        std::string rest(relative.substr(4));
+        const std::string prefix = leg + "/";
+        if (!leg.empty() && rest.starts_with(prefix)) rest.erase(0, prefix.size());
+        else {
+            const auto slash = rest.find('/');
+            if (slash == std::string::npos)
+                return {false, {}, std::format("library file '{}' is not under lib/<triple>/", relative)};
+            rest.erase(0, slash + 1);
+        }
+        const auto slash = rest.find('/');
+        if (slash == std::string::npos) return {true, libdir + "/" + rest, {}};
+        const std::string_view top = std::string_view(rest).substr(0, slash);
+        if (top == "pkgconfig" || top == "cps") return {true, libdir + "/" + rest, {}};
+        return {false, {}, std::format("the library staged '{}', which has no place in a distribution library layout",
+                                       relative)};
+    }
+    return {false, {}, std::format("the library staged '{}', which has no place in a distribution library layout",
+                                   relative)};
+}
+
 inline std::string desktop_entry(const options& opt, const std::string& name) {
     std::string categories;
     if (opt.categories.empty()) categories = "Utility;";
@@ -218,6 +312,43 @@ inline std::string desktop_entry(const options& opt, const std::string& name) {
     text += std::format("Icon={}\n", name);
     text += std::format("Categories={}\n", categories);
     text += std::format("Terminal={}\n", opt.terminal ? "true" : "false");
+    return text;
+}
+
+inline std::string read_text_file(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+inline void replace_all(std::string& text, std::string_view from, std::string_view to) {
+    if (from.empty()) return;
+    for (auto at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size()))
+        text.replace(at, from.size(), to);
+}
+
+// Whether a staged path is a package description (`.pc` or `.cps`) rather than
+// a binary or a header. Those descriptions spell the staging tree's
+// `lib/<triple>/` paths, which a distribution layout changes.
+inline bool is_library_description(std::string_view relative) {
+    return relative.find("/pkgconfig/") != std::string_view::npos
+        || relative.find("/cps/") != std::string_view::npos;
+}
+
+// Rewrite a staged `.pc` or `.cps` for the installed library directory. The
+// engine writes its descriptions relative to a tree whose library is at
+// `lib/<triple>/`; Debian's multiarch directory has the same depth under
+// `/usr` (`lib/<multiarch>/`), while Red Hat's `lib64/` does not. The prefix
+// derivation and the library path are updated so `pkg-config` and CPS readers
+// name the directory the package installs into.
+inline std::string rewrite_library_description(std::string text, const std::string& leg,
+                                               const std::string& libdir) {
+    if (libdir == "/usr/lib/" + leg) return text;
+    const std::string installed = libdir.starts_with("/usr/") ? libdir.substr(5) : libdir;
+    const std::size_t slashes = static_cast<std::size_t>(std::count(libdir.begin(), libdir.end(), '/'));
+    std::string up = "..";
+    for (std::size_t i = 1; i < slashes; ++i) up += "/..";
+    replace_all(text, "${pcfiledir}/../../..", "${pcfiledir}/" + up);
+    replace_all(text, "lib/" + leg, installed);
     return text;
 }
 
@@ -275,6 +406,26 @@ inline plan plan_for(std::string_view format, options opt = {}) {
         return p;
     }
 
+    const staged_package package_info = read_staged(stage);
+    const bool library = package_info.library;
+    std::string leg;
+    if (library) {
+        if (package_info.info.legs.size() > 1) {
+            std::cerr << std::format("{}: the library package in {} carries {} architectures ({}); a distribution "
+                                     "library package is built for one architecture.\n"
+                                     "  pack a single target leg, or use --pkg-format tar to ship a multi-leg archive.",
+                                     who, stage, package_info.info.legs.size(), package_info.info.legs.front()) << '\n';
+            p.reason = "several architectures";
+            return p;
+        }
+        leg = !package_info.leg.empty() ? package_info.leg : std::string(mcpp::target());
+        if (leg.empty()) {
+            std::cerr << std::format("{}: the library package in {} states no target triple.\n", who, stage) << '\n';
+            p.reason = "no target triple";
+            return p;
+        }
+    }
+
     const auto found = mcpp::plugins::tool::resolve(nfpm_spec(), opt.tool);
     if (found.program.empty()) {
         if (!found.pending()) std::cerr << mcpp::plugins::tool::describe_missing(nfpm_spec(), found) << '\n';
@@ -282,15 +433,19 @@ inline plan plan_for(std::string_view format, options opt = {}) {
         return p;
     }
 
-    const std::string launcher = launcher_in(stage, target);
-    if (launcher.empty()) {
-        std::cerr << std::format("{0}: the staged tree at {1} carries no launcher for target '{2}'.\n"
-                                 "  expected one of: {1}/{2}, {1}/bin/{2}, {1}/run.sh",
-                                 who, stage, target) << '\n';
-        p.reason = "no launcher in the staged tree";
-        return p;
+    std::string launcher;
+    if (!library) {
+        launcher = launcher_in(stage, target);
+        if (launcher.empty()) {
+            std::cerr << std::format("{0}: the staged tree at {1} carries no launcher for target '{2}'.\n"
+                                     "  expected one of: {1}/{2}, {1}/bin/{2}, {1}/run.sh",
+                                     who, stage, target) << '\n';
+            p.reason = "no launcher in the staged tree";
+            return p;
+        }
     }
     const std::string prefix = opt.prefix.empty() ? "/opt/" + name : opt.prefix;
+    const std::string libdir = library ? library_libdir(format, leg) : std::string();
     const std::string mtime = mtime_for();
     const auto work = std::filesystem::path(opt.out_dir) / "linux-package" / p.format;
 
@@ -309,9 +464,30 @@ inline plan plan_for(std::string_view format, options opt = {}) {
     }
 
     std::string contents;
+    bool wrote = true;
     for (auto const& file : staged) {
         const std::string relative = mcpp::plugins::names::relative_to(file, stage);
-        const std::string destination = prefix + "/" + relative;
+        std::string destination;
+        if (library) {
+            auto placed = place_library_file(relative, leg, name, libdir);
+            if (!placed.error.empty()) {
+                std::cerr << std::format("{}: {}\n", who, placed.error) << '\n';
+                p.reason = "cannot place staged file";
+                return p;
+            }
+            if (!placed.keep) continue;
+            destination = std::move(placed.destination);
+        } else {
+            destination = prefix + "/" + relative;
+        }
+        std::string source = file;
+        if (library && is_library_description(relative) && libdir != "/usr/lib/" + leg) {
+            const auto adjusted = work / "library" / relative;
+            wrote = wrote && write_if_different(adjusted,
+                rewrite_library_description(read_text_file(file), leg, libdir));
+            source = adjusted.string();
+            p.inputs.push_back(source);
+        }
         if (std::filesystem::is_symlink(file, ec)) {
             contents += std::format("  - src: {}\n    dst: {}\n    type: symlink\n",
                                     yaml_string(std::filesystem::read_symlink(file, ec).string()), yaml_string(destination));
@@ -319,18 +495,20 @@ inline plan plan_for(std::string_view format, options opt = {}) {
         }
         const auto perms = std::filesystem::status(file, ec).permissions();
         const bool executable = (perms & std::filesystem::perms::owner_exec) != std::filesystem::perms::none;
-        contents += file_entry(file, destination, executable ? "0755" : "0644", mtime);
+        contents += file_entry(source, destination, executable ? "0755" : "0644", mtime);
     }
 
     const auto launcher_file = work / "launcher";
-    const std::string launcher_rel = mcpp::plugins::names::relative_to(launcher, stage);
-    bool wrote = write_if_different(launcher_file,
-        std::format("#!/bin/sh\n# Generated by mcpp.dist.{}. Do not edit.\nexec {} \"$@\"\n",
-                    format, yaml_string(prefix + "/" + launcher_rel)));
-    contents += file_entry(launcher_file.string(), "/usr/bin/" + name, "0755", mtime);
-    p.inputs.push_back(launcher_file.string());
+    if (!library) {
+        const std::string launcher_rel = mcpp::plugins::names::relative_to(launcher, stage);
+        wrote = write_if_different(launcher_file,
+            std::format("#!/bin/sh\n# Generated by mcpp.dist.{}. Do not edit.\nexec {} \"$@\"\n",
+                        format, yaml_string(prefix + "/" + launcher_rel)));
+        contents += file_entry(launcher_file.string(), "/usr/bin/" + name, "0755", mtime);
+        p.inputs.push_back(launcher_file.string());
+    }
 
-    if (opt.desktop) {
+    if (!library && opt.desktop) {
         const auto desktop_file = work / (name + ".desktop");
         wrote = wrote && write_if_different(desktop_file, desktop_entry(opt, name));
         contents += file_entry(desktop_file.string(), "/usr/share/applications/" + name + ".desktop", "0644", mtime);
@@ -381,9 +559,10 @@ inline plan plan_for(std::string_view format, options opt = {}) {
         p.reason = "cannot write the package description";
         return p;
     }
-    std::filesystem::permissions(launcher_file,
-        std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec | std::filesystem::perms::others_exec,
-        std::filesystem::perm_options::add, ec);
+    if (!library)
+        std::filesystem::permissions(launcher_file,
+            std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec | std::filesystem::perms::others_exec,
+            std::filesystem::perm_options::add, ec);
 
     p.output = !opt.output.empty() ? opt.output
              : (std::filesystem::path(opt.out_dir) /
@@ -391,7 +570,8 @@ inline plan plan_for(std::string_view format, options opt = {}) {
                                  : std::format("{}-{}-1.{}.rpm", name, version, file_arch_for(format)))).string();
     p.config = config_file.string();
     p.argv = {found.program, "package", "--config", p.config, "--packager", p.format, "--target", p.output};
-    p.inputs.push_back(std::format("${{mcpp.target_file:{}}}", target));
+    if (library) p.inputs.push_back("${mcpp.stage_dir}");
+    else p.inputs.push_back(std::format("${{mcpp.target_file:{}}}", target));
     p.inputs.push_back(p.config);
     p.applies = true;
     return p;

@@ -46,7 +46,7 @@ export namespace mcpp::plugins {
 //
 // One package, one version: the number lives in mcpp.toml, and the CI step
 // `the collection states its own version` compares the two.
-inline constexpr std::string_view version = "0.29.0";
+inline constexpr std::string_view version = "0.30.0";
 
 } // namespace mcpp::plugins
 
@@ -562,7 +562,8 @@ struct info {
     std::string              version;
     std::string              platform;   // `<package>@<version>`; empty: none
     std::string              linkage;    // static | shared | declared
-    std::string              mode;       // system | vendored | self-contained | static
+    std::string              mode;       // system | vendored | self-contained | static | library
+    std::string              kind;       // program | library
     std::vector<std::string> legs;       // canonical triples
     std::vector<std::string> systems;    // `<os>-<arch>` of the loaders under libexec/
     std::vector<std::string> runner;     // the platform's runner argv; empty: native
@@ -609,6 +610,7 @@ inline std::expected<info, std::string> read(std::string_view stage_dir) {
     p.platform = json::string_of(doc.get("platform"));
     p.linkage  = json::string_of(doc.get("linkage"));
     p.mode     = json::string_of(doc.get("mode"));
+    p.kind     = json::string_of(doc.get("kind"));
     p.legs     = detail::strings_of(doc.get("legs"));
     p.systems  = detail::strings_of(doc.get("systems"));
     if (const json::value* launch = doc.get("launch"); launch && launch->type == json::value::kind::object) {

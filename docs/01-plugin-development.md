@@ -162,9 +162,10 @@ int main() {
 **The staged package.** `mcpp::plugins::package` (in `mcpp.plugins`, std-only,
 so an ordinary program reads it too) reads the `mcpp-package.json` `mcpp pack`
 writes at the root of a staged tree (SPEC-014 §4.5): `read(stage_dir)` returns
-the package -- `name`, `version`, `platform`, `linkage`, `mode`, `legs`,
-`systems`, `runner`, `entry` (each architecture's entry, in the document's
-order), `program`, and `files`, each with its `path`, `role`, `leg` and `sha256`
+the package -- `name`, `version`, `platform`, `linkage`, `mode`, `kind`
+(`program` or `library`), `legs`, `systems`, `runner`, `entry` (each
+architecture's entry, in the document's order), `program`, and `files`, each
+with its `path`, `role`, `leg` and `sha256`
 -- or the reason it cannot, a document of another schema than 1 among them.
 `files_with_role(p, role)` and `entry_of(p, arch)` select from it. A provider
 reads which file is the program, an image or a resource here, rather than
