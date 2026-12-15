@@ -571,6 +571,9 @@ struct info {
     // order: architecture, then the entry's path in the tree.
     std::vector<std::pair<std::string, std::string>> entry;
     std::string              program;    // the program's path (one native leg)
+    // Runtime lower bounds each leg states, as the index entry's `deps`
+    // spells them (`xim:glibc@>=2.38`, `xim:gcc-runtime@>=16`).
+    std::map<std::string, std::vector<std::string>> deps;
     std::vector<file>        files;
     std::string              root;       // the tree the document was read from
 };
@@ -619,6 +622,21 @@ inline std::expected<info, std::string> read(std::string_view stage_dir) {
         if (const json::value* e = launch->get("entry"); e && e->type == json::value::kind::object)
             for (auto const& m : e->members)
                 if (m.second.type == json::value::kind::string) p.entry.emplace_back(m.first, m.second.text);
+    }
+    if (const json::value* deps = doc.get("deps")) {
+        if (deps->type != json::value::kind::object)
+            return std::unexpected(std::format("{} has a deps field that is not an object", path));
+        for (auto const& m : deps->members) {
+            if (m.second.type != json::value::kind::array)
+                return std::unexpected(std::format("{} states a deps entry for '{}' that is not an array", path, m.first));
+            std::vector<std::string> list;
+            for (auto const& item : m.second.items) {
+                if (item.type != json::value::kind::string)
+                    return std::unexpected(std::format("{} states a deps entry for '{}' that holds a non-string", path, m.first));
+                list.push_back(item.text);
+            }
+            p.deps[m.first] = std::move(list);
+        }
     }
     const json::value* files = doc.get("files");
     if (!files || files->type != json::value::kind::array)

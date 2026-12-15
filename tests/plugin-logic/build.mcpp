@@ -106,6 +106,7 @@ constexpr std::string_view kPackage = R"({
     "entry": { "aarch64": "lib/aarch64/hello.oke", "x86_64": "lib/x86_64/hello.oke" },
     "runner": ["okrun", "{}"]
   },
+  "deps": { "x86_64-openkal": ["xim:glibc@>=2.38"] },
   "files": [
     { "leg": null, "path": "bin/hello", "role": "launcher", "sha256": "aa" },
     { "leg": "aarch64-openkal", "path": "lib/aarch64/hello.oke", "role": "image", "sha256": "bb" },
@@ -133,13 +134,18 @@ constexpr std::string_view kLibraryPackage = R"({
   "systems": [],
   "launch": { "program": null },
   "kind": "library",
+  "deps": {
+    "x86_64-linux-gnu": ["xim:glibc@>=2.38", "xim:gcc-runtime@>=16"]
+  },
   "files": [
     { "leg": "x86_64-linux-gnu", "path": "include/mathkit.h", "role": "interface", "sha256": "aa" },
     { "leg": "x86_64-linux-gnu", "path": "interface/mathkit.cppm", "role": "interface", "sha256": "bb" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/libmathkit.so.1", "role": "library", "sha256": "cc" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/pkgconfig/mathkit.pc", "role": "metadata", "sha256": "dd" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps", "role": "metadata", "sha256": "ee" },
-    { "leg": null, "path": "mcpp.toml", "role": "metadata", "sha256": "ff" }
+    { "leg": null, "path": "mcpp.toml", "role": "metadata", "sha256": "ff" },
+    { "leg": null, "path": "LICENSE", "role": "metadata", "sha256": "11" },
+    { "leg": null, "path": "README.md", "role": "metadata", "sha256": "22" }
   ]
 }
 )";
@@ -159,6 +165,86 @@ t::context with_library_stage(t::context c, std::string_view doc = kLibraryPacka
         .file("stage/mathkit-0.1.0/mcpp.toml", "[package]\n")
         .file("stage/mathkit-0.1.0/LICENSE", "MIT\n")
         .file("stage/mathkit-0.1.0/README.md", "# mathkit\n")
+        .file("pkg/nfpm")
+        .set("MCPP_PACK_STAGE_DIR", "{root}/stage/mathkit-0.1.0");
+}
+
+std::string replace_once(std::string text, std::string_view from, std::string_view to) {
+    const auto at = text.find(from);
+    if (at != std::string::npos) text.replace(at, from.size(), to);
+    return text;
+}
+
+std::string library_package_with_deps(std::string_view deps) {
+    return replace_once(std::string(kLibraryPackage),
+        R"("deps": {
+    "x86_64-linux-gnu": ["xim:glibc@>=2.38", "xim:gcc-runtime@>=16"]
+  },)", std::string(deps));
+}
+
+// The library metadata with LICENSE, LICENCE, COPYING, NOTICE and README.
+constexpr std::string_view kMultiLicenseLibraryPackage = R"({
+  "schema": 1,
+  "name": "mathkit",
+  "version": "0.1.0",
+  "platform": null,
+  "linkage": "shared",
+  "mode": "library",
+  "legs": ["x86_64-linux-gnu"],
+  "systems": [],
+  "launch": { "program": null },
+  "kind": "library",
+  "files": [
+    { "leg": "x86_64-linux-gnu", "path": "include/mathkit.h", "role": "interface", "sha256": "aa" },
+    { "leg": "x86_64-linux-gnu", "path": "interface/mathkit.cppm", "role": "interface", "sha256": "bb" },
+    { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/libmathkit.so.1", "role": "library", "sha256": "cc" },
+    { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/pkgconfig/mathkit.pc", "role": "metadata", "sha256": "dd" },
+    { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps", "role": "metadata", "sha256": "ee" },
+    { "leg": null, "path": "mcpp.toml", "role": "metadata", "sha256": "ff" },
+    { "leg": null, "path": "LICENSE", "role": "metadata", "sha256": "11" },
+    { "leg": null, "path": "LICENCE", "role": "metadata", "sha256": "12" },
+    { "leg": null, "path": "COPYING", "role": "metadata", "sha256": "13" },
+    { "leg": null, "path": "NOTICE", "role": "metadata", "sha256": "14" },
+    { "leg": null, "path": "README.md", "role": "metadata", "sha256": "22" }
+  ]
+}
+)";
+
+t::context with_multi_license_stage(t::context c) {
+    return with_library_stage(c, kMultiLicenseLibraryPackage)
+        .file("stage/mathkit-0.1.0/LICENCE", "licence\n")
+        .file("stage/mathkit-0.1.0/COPYING", "copying\n")
+        .file("stage/mathkit-0.1.0/NOTICE", "notice\n");
+}
+
+constexpr std::string_view kI686LibraryPackage = R"({
+  "schema": 1,
+  "name": "mathkit",
+  "version": "0.1.0",
+  "platform": null,
+  "linkage": "shared",
+  "mode": "library",
+  "legs": ["i686-linux-gnu"],
+  "systems": [],
+  "launch": { "program": null },
+  "kind": "library",
+  "files": [
+    { "leg": "i686-linux-gnu", "path": "lib/i686-linux-gnu/libmathkit.so.1", "role": "library", "sha256": "aa" },
+    { "leg": "i686-linux-gnu", "path": "lib/i686-linux-gnu/pkgconfig/mathkit.pc", "role": "metadata", "sha256": "bb" },
+    { "leg": "i686-linux-gnu", "path": "lib/i686-linux-gnu/cps/mathkit/mathkit.cps", "role": "metadata", "sha256": "cc" }
+  ]
+}
+)";
+
+t::context with_i686_library_stage(t::context c) {
+    return c.file("stage/mathkit-0.1.0/mcpp-package.json", std::string(kI686LibraryPackage))
+        .file("stage/mathkit-0.1.0/lib/i686-linux-gnu/libmathkit.so.1", "elf")
+        .file("stage/mathkit-0.1.0/lib/i686-linux-gnu/pkgconfig/mathkit.pc",
+              "prefix=${pcfiledir}/../../..\nincludedir=${prefix}/include\n"
+              "libdir=${prefix}/lib/i686-linux-gnu\nName: mathkit\n")
+        .file("stage/mathkit-0.1.0/lib/i686-linux-gnu/cps/mathkit/mathkit.cps",
+              "{\"cps_path\": \"@prefix@/lib/i686-linux-gnu/cps/mathkit\", "
+              "\"location\": \"@prefix@/lib/i686-linux-gnu/libmathkit.so\"}\n")
         .file("pkg/nfpm")
         .set("MCPP_PACK_STAGE_DIR", "{root}/stage/mathkit-0.1.0");
 }
@@ -307,6 +393,11 @@ std::string action_of(const t::result& r, const std::string& id) {
 }
 
 bool mentions(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+int occurrences(const std::string& text, const std::string& part) {
+    int n = 0;
+    for (std::size_t at = 0; (at = text.find(part, at)) != std::string::npos; at += part.size()) ++n;
+    return n;
+}
 
 // A package with one module `Probe`: two QML types (one a singleton), a script, a
 // nested file, a resource whose name needs XML escaping, and a header with a QML type.
@@ -1038,6 +1129,8 @@ int main(int argc, char** argv) {
                           mcpp::plugins::package::files_with_role(*p, "image").size(),
                           mcpp::plugins::package::entry_of(*p, "x86_64").c_str(), p->entry.front().first.c_str());
               std::printf("leg.launcher=[%s]\n", p->files.front().leg.c_str());
+              const auto dep = p->deps.find("x86_64-openkal");
+              std::printf("deps=%s\n", dep == p->deps.end() || dep->second.empty() ? "" : dep->second.front().c_str());
               return 0;
           },
           [](const t::result& r, t::checker& c) {
@@ -1047,6 +1140,7 @@ int main(int argc, char** argv) {
               c.expect(r.has_line("images=2 entry.x86_64=lib/x86_64/hello.oke first=aarch64"),
                        "the images by role, the entry by architecture, in the document's order");
               c.expect(r.has_line("leg.launcher=[]"), "a file every leg shares has no leg");
+              c.expect(r.has_line("deps=xim:glibc@>=2.38"), "the leg's runtime lower bounds are read");
           } },
 
         { "package: a document of another schema is refused, naming it",
@@ -1588,8 +1682,10 @@ int main(int argc, char** argv) {
                        && !mentions(yaml, ".desktop") && !mentions(yaml, "mcpp-package.json")
                        && !mentions(yaml, "mcpp.toml"),
                        "no launcher, desktop entry or package metadata is installed");
-              c.expect(mentions(yaml, R"(  - "libc6")") || mentions(yaml, "- \"libc6\""),
-                       "the dependency the project stated is recorded");
+              c.expect(mentions(yaml, "  - \"libc6\"\n") && !mentions(yaml, "libc6 (>= 2.38)"),
+                       "the project's libc6 replaces the staged glibc lower bound");
+              c.expect(mentions(yaml, "  - \"libstdc++6 (>= 16)\"\n"),
+                       "the staged gcc-runtime lower bound is translated for Debian");
               const auto action = r.line("mcpp:action=", {"\"role\":\"artifact\"", "mathkit_0.1.0_amd64.deb"});
               c.expect(!action.empty() && mentions(action, "${mcpp.stage_dir}")
                        && !mentions(action, "${mcpp.target_file:"),
@@ -1623,7 +1719,250 @@ int main(int argc, char** argv) {
               c.expect(mentions(yaml, R"(dst: "/usr/share/licenses/mathkit/LICENSE")")
                        && mentions(yaml, R"(dst: "/usr/share/doc/mathkit/README.md")"),
                        "the license goes to /usr/share/licenses/<name> and the README to /usr/share/doc/<name>");
+              c.expect(mentions(yaml, "  - \"glibc >= 2.38\"\n") && mentions(yaml, "  - \"libstdc++ >= 16\"\n"),
+                       "the staged runtime lower bounds use RPM's relation syntax");
               c.expect(r.has_line("mcpp:action=", {"mathkit-0.1.0-1.x86_64.rpm"}), "one artifact action names the rpm");
+          } },
+
+        { "deb: multiple license files never collide on /usr/share/doc/<name>/copyright",
+          with_multi_license_stage(t::row::linux_gcc()).pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::deb::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/deb/nfpm.yaml");
+              c.expect(occurrences(yaml, R"(dst: "/usr/share/doc/mathkit/copyright")") == 1,
+                       "exactly one license file becomes the Debian copyright");
+              c.expect(mentions(yaml, "LICENSE\"\n    dst: \"/usr/share/doc/mathkit/copyright\""),
+                       "the primary LICENSE file is the copyright");
+              for (const auto* name : {"LICENCE", "COPYING", "NOTICE"})
+                  c.expect(mentions(yaml, std::format(R"(dst: "/usr/share/doc/mathkit/{}")", name)),
+                           "an additional license or notice file keeps its own name");
+              c.expect(mentions(yaml, R"(dst: "/usr/share/doc/mathkit/README.md")"),
+                       "the README stays in the documentation directory");
+          } },
+
+        { "rpm: every selected license or notice file installs under /usr/share/licenses/<name>",
+          with_multi_license_stage(t::row::linux_gcc()).pack("rpm", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::rpm::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/rpm/nfpm.yaml");
+              for (const auto* name : {"LICENSE", "LICENCE", "COPYING", "NOTICE"})
+                  c.expect(mentions(yaml, std::format(R"(dst: "/usr/share/licenses/mathkit/{}")", name)),
+                           "each license or notice file keeps its own name under the license directory");
+              c.expect(mentions(yaml, R"(dst: "/usr/share/doc/mathkit/README.md")"),
+                       "the README stays in the documentation directory");
+          } },
+
+        { "deb: i686 is Debian's i386 in the control field, file name and multiarch directory",
+          with_i686_library_stage(t::row::linux_gcc()).pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::deb::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/deb/nfpm.yaml");
+              c.expect(mentions(yaml, "arch: \"i386\"\n") && !mentions(yaml, "arch: \"i686\"\n"),
+                       "the package architecture is Debian's i386");
+              c.expect(mentions(yaml, R"(dst: "/usr/lib/i386-linux-gnu/libmathkit.so.1")"),
+                       "the library installs in the i386 multiarch directory");
+              c.expect(r.has_line("mcpp:action=", {"mathkit_0.1.0_i386.deb"}),
+                       "the file name states the same Debian architecture");
+          } },
+
+        { "rpm: i686 is the i686 architecture and a 32-bit /usr/lib library directory",
+          with_i686_library_stage(t::row::linux_gcc()).pack("rpm", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::rpm::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/rpm/nfpm.yaml");
+              c.expect(mentions(yaml, "arch: \"i686\"\n"), "the package architecture is i686");
+              c.expect(mentions(yaml, R"(dst: "/usr/lib/libmathkit.so.1")") && !mentions(yaml, "/usr/lib64/"),
+                       "the 32-bit library installs under /usr/lib");
+              const auto pc = r.file("out/linux-package/rpm/library/lib/i686-linux-gnu/pkgconfig/mathkit.pc");
+              c.expect(mentions(pc, "prefix=${pcfiledir}/../..") && mentions(pc, "libdir=${prefix}/lib\n"),
+                       "the pkg-config description points at /usr/lib");
+              c.expect(r.has_line("mcpp:action=", {"mathkit-0.1.0-1.i686.rpm"}),
+                       "the file name states the same RPM architecture");
+          } },
+
+        { "deb: library runtime dependencies come from the staged package's lower bounds",
+          with_library_stage(t::row::linux_gcc()).pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::deb::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/deb/nfpm.yaml");
+              c.expect(mentions(yaml, "  - \"libc6 (>= 2.38)\"\n")
+                       && mentions(yaml, "  - \"libstdc++6 (>= 16)\"\n"),
+                       "glibc and gcc-runtime use Debian's package names and syntax");
+          } },
+
+        { "rpm: library runtime dependencies use RPM's package names and relation syntax",
+          with_library_stage(t::row::linux_gcc()).pack("rpm", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::rpm::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/rpm/nfpm.yaml");
+              c.expect(mentions(yaml, "  - \"glibc >= 2.38\"\n")
+                       && mentions(yaml, "  - \"libstdc++ >= 16\"\n"),
+                       "glibc and gcc-runtime use RPM's package names and syntax");
+          } },
+
+        { "deb: runtime_depends = false leaves only the project's own dependency list",
+          with_library_stage(t::row::linux_gcc()).pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              o.runtime_depends = false;
+              return mcpp::dist::deb::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/deb/nfpm.yaml");
+              c.expect(!mentions(yaml, "depends:") && !mentions(yaml, "libc6")
+                       && !mentions(yaml, "libstdc++"),
+                       "no staged runtime dependency is added when the project takes responsibility");
+          } },
+
+        { "deb: an unmapped staged runtime dependency warns and points at options::depends",
+          with_library_stage(t::row::linux_gcc(), library_package_with_deps(
+              R"("deps": { "x86_64-linux-gnu": ["xim:mystery@>=1"] },)"))
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::deb::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member still succeeds");
+              c.expect(r.count("mcpp:action=") == 1, "the package action is still declared");
+              c.expect(r.has_line("mcpp:warning=", {"xim:mystery", "options::depends"}),
+                       "the warning names the unmapped dependency and the option that replaces it");
+              c.expect(!mentions(r.file("out/linux-package/deb/nfpm.yaml"), "xim:"),
+                       "no xim expression reaches the package description");
+          } },
+
+        { "deb: present but malformed package metadata is refused, not treated as a program",
+          with_library_stage(t::row::linux_gcc(), "{ not json").pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              return mcpp::dist::deb::generate(library_options()) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member declines without failing the build program");
+              c.expect(r.count("mcpp:action=") == 0, "no package action is declared");
+              c.expect(mentions(r.errors, "cannot read the staged package metadata")
+                       && mentions(r.errors, "mcpp-package.json"),
+                       "the error names the unreadable metadata instead of a missing launcher");
+              c.expect(!mentions(r.errors, "no launcher"), "no launcher diagnostic masks the metadata error");
+          } },
+
+        { "deb: package metadata of another schema is refused with both schemas named",
+          with_library_stage(t::row::linux_gcc(), R"({"schema": 2, "name": "mathkit", "files": []})")
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              return mcpp::dist::deb::generate(library_options()) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member declines without failing the build program");
+              c.expect(r.count("mcpp:action=") == 0, "no package action is declared");
+              c.expect(mentions(r.errors, "schema 2") && mentions(r.errors, "reads schema 1"),
+                       "the metadata error names the stated and supported schemas");
+          } },
+
+        { "deb: an unlisted regular file in the staged library tree is refused",
+          with_library_stage(t::row::linux_gcc())
+              .file("stage/mathkit-0.1.0/include/extra.h", "#pragma once\n")
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              return mcpp::dist::deb::generate(library_options()) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member declines without failing the build program");
+              c.expect(r.count("mcpp:action=") == 0, "no package action is declared");
+              c.expect(mentions(r.errors, "include/extra.h") && mentions(r.errors, "does not list"),
+                       "the refusal names the file the metadata omits");
+          } },
+
+        { "deb: a staged metadata file whose leg differs from the package's is refused",
+          with_library_stage(t::row::linux_gcc(), replace_once(std::string(kLibraryPackage),
+              R"({ "leg": "x86_64-linux-gnu", "path": "include/mathkit.h")",
+              R"({ "leg": "aarch64-linux-gnu", "path": "include/mathkit.h")"))
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              return mcpp::dist::deb::generate(library_options()) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member declines without failing the build program");
+              c.expect(r.count("mcpp:action=") == 0, "no package action is declared");
+              c.expect(mentions(r.errors, "include/mathkit.h") && mentions(r.errors, "aarch64-linux-gnu")
+                       && mentions(r.errors, "x86_64-linux-gnu"),
+                       "the refusal names the file and both legs");
+          } },
+
+        { "deb: a staged metadata file with a role the library layout does not install is refused",
+          with_library_stage(t::row::linux_gcc(), replace_once(std::string(kLibraryPackage),
+              R"("path": "include/mathkit.h", "role": "interface")",
+              R"("path": "include/mathkit.h", "role": "program")"))
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              return mcpp::dist::deb::generate(library_options()) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member declines without failing the build program");
+              c.expect(r.count("mcpp:action=") == 0, "no package action is declared");
+              c.expect(mentions(r.errors, "include/mathkit.h") && mentions(r.errors, "role 'program'"),
+                       "the refusal names the file and the unsupported role");
+          } },
+
+        { "deb: a library description without the stage's prefix shape is refused",
+          with_library_stage(t::row::linux_gcc())
+              .file("stage/mathkit-0.1.0/lib/x86_64-linux-gnu/pkgconfig/mathkit.pc", "Name: mathkit\n")
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              return mcpp::dist::deb::generate(library_options()) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member declines without failing the build program");
+              c.expect(r.count("mcpp:action=") == 0, "no package action is declared");
+              c.expect(mentions(r.errors, "mathkit.pc") && mentions(r.errors, "prefix=${pcfiledir}/../../.."),
+                       "the refusal names the description and the line its contract requires");
+          } },
+
+        { "deb: a CPS description without the stage's prefix path is refused",
+          with_library_stage(t::row::linux_gcc())
+              .file("stage/mathkit-0.1.0/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps",
+                    "{\"cps_path\": \"@prefix@/lib/other/cps/mathkit\"}\n")
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              return mcpp::dist::deb::generate(library_options()) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member declines without failing the build program");
+              c.expect(r.count("mcpp:action=") == 0, "no package action is declared");
+              c.expect(mentions(r.errors, "mathkit.cps") && mentions(r.errors, "@prefix@/lib/x86_64-linux-gnu"),
+                       "the refusal names the description and the path its contract requires");
           } },
 
         { "deb: a multi-leg library package is refused: a distribution package is single-architecture",

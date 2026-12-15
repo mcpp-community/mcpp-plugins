@@ -1499,28 +1499,56 @@ jobs:
       # library, so the member places the library, pkg-config, CPS, headers and
       # module interface in `/usr/lib/<multiarch>/` and `/usr/include/` for a
       # deb, and `/usr/lib64/` and `/usr/include/` for an rpm, with no launcher,
-      # desktop entry or package metadata. A project's deb is installed and a C
-      # consumer is built against it; both formats are checked for reproducible
-      # bytes. Needs the engine release that hands a library's staged tree to a
-      # provided format (`MCPP_SOURCE_REF` while that release is pending).
+      # desktop entry or package metadata. The runtime lower bounds the staged
+      # metadata states (glibc and gcc-runtime) are translated to each format's
+      # dependency names. A project's deb is installed and a C consumer is built
+      # against it; its rpm is installed into a throwaway rpm root and removed;
+      # both formats are checked for reproducible bytes. Needs the engine that
+      # hands a library's staged tree to a provided format (`MCPP_SOURCE_REF`
+      # while that release is pending; raise MCPP_VERSION once it is released).
       - name: dist-deb and dist-rpm package a shared library in the distribution library layout, reproducibly
         working-directory: tests/library-package-consumer
         run: |
+          if [ -z "${MCPP_SOURCE_REF:-}" ] && [ "${MCPP_VERSION}" = "2026.12.13.1" ]; then
+            echo "::error::the library-package lane needs the engine that dispatches a library's staged tree (mcpp#1097); it is not in ${MCPP_VERSION}. Set MCPP_SOURCE_REF while the release is pending, and raise MCPP_VERSION once it is released."
+            exit 1
+          fi
           "$MCPP" build
           if find target -name '*.deb' -o -name '*.rpm' | grep -q .; then
             echo "FAIL: a plain build produced a package"; exit 1
           fi
 
-          "$MCPP" pack --pkg-format deb | tee pack-deb.log
-          "$MCPP" pack --pkg-format rpm | tee pack-rpm.log
+          pack_library() {
+            format=$1
+            set +e
+            "$MCPP" pack --pkg-format "$format" | tee "pack-$format.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -ne 0 ]; then
+              if grep -qE 'is a library|library target|single-file packs a program|pack format' "pack-$format.log"; then
+                echo "::error::the engine running this lane does not dispatch a library's staged tree (mcpp#1097); set MCPP_SOURCE_REF or raise MCPP_VERSION after its release."
+              fi
+              exit "$status"
+            fi
+          }
+          pack_library deb
+          pack_library rpm
           deb=$(find target -name 'mathkit_0.1.0_*.deb' | head -1)
           rpm=$(find target -name 'mathkit-0.1.0-1.*.rpm' | head -1)
           test -n "$deb" && test -n "$rpm" || { echo "FAIL: no library package was produced"; exit 1; }
 
           dpkg-deb --field "$deb" Package Version Maintainer Depends | tee fields.log
           grep -q '^Maintainer: mcpp-community <' fields.log && grep -q '^Depends: bash' fields.log \
-            || { echo "FAIL: the library deb's control fields"; exit 1; }
-          rpm -qp --requires "$rpm" | grep -qx bash || { echo "FAIL: the library rpm does not require bash"; exit 1; }
+            && grep -Eq '^Depends:.*libc6 \(>= [0-9]' fields.log \
+            && grep -Eq '^Depends:.*libstdc\+\+6' fields.log \
+            && ! grep -q 'libstdc++6 (>=' fields.log \
+            || { echo "FAIL: the library deb's control fields or runtime dependencies"; cat fields.log; exit 1; }
+          rpm_requires=$(rpm -qp --requires "$rpm")
+          grep -qx bash <<<"$rpm_requires" \
+            && grep -Eq '^glibc >= [0-9]' <<<"$rpm_requires" \
+            && grep -qx 'libstdc\+\+' <<<"$rpm_requires" \
+            && ! grep -Eq '^libstdc\+\+ >= ' <<<"$rpm_requires" \
+            || { echo "FAIL: the library rpm's runtime dependencies"; echo "$rpm_requires"; exit 1; }
 
           dpkg-deb --contents "$deb" | awk '{print $6}' | sed 's|^\./|/|' | grep -v '/$' | sort > deb-files.txt
           rpm -qlp "$rpm" | sort > rpm-files.txt
@@ -1552,6 +1580,23 @@ jobs:
           cc /tmp/mathkit-use.c $(pkg-config --cflags --libs mathkit) -o /tmp/mathkit-use-pc
           [ "$(/tmp/mathkit-use-pc)" = 42 ] || { echo "FAIL: the pkg-config file did not resolve the installed library"; exit 1; }
           sudo dpkg -r mathkit
+
+          # The rpm installs and removes in a throwaway root, with its SONAME
+          # symlink, headers and license in place.
+          rpm_root=$(mktemp -d)
+          sudo rpm --root "$rpm_root" --initdb
+          sudo rpm --root "$rpm_root" --nodeps --noscripts --ignorearch --ignoreos -i "$rpm"
+          test -f "$rpm_root/usr/lib64/libmathkit.so" \
+            && test -L "$rpm_root/usr/lib64/libmathkit.so.1" \
+            && [ "$(readlink "$rpm_root/usr/lib64/libmathkit.so.1")" = libmathkit.so ] \
+            && test -f "$rpm_root/usr/lib64/pkgconfig/mathkit.pc" \
+            && test -f "$rpm_root/usr/include/mathkit/mathkit.cppm" \
+            && test -f "$rpm_root/usr/share/licenses/mathkit/LICENSE" \
+            || { echo "FAIL: the library rpm did not install its files"; find "$rpm_root" -type f -o -type l; exit 1; }
+          sudo rpm --root "$rpm_root" --nodeps --noscripts -e mathkit
+          test ! -e "$rpm_root/usr/lib64/libmathkit.so.1" \
+            || { echo "FAIL: the library rpm did not remove its files"; exit 1; }
+          sudo rm -rf "$rpm_root"
 
           # Re-staging an unchanged library gives the same bytes.
           before=$(sha256sum "$deb" "$rpm")

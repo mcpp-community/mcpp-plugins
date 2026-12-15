@@ -11,6 +11,14 @@ int main() {
     opt.target     = "mathkit";
     opt.description = "Fixture: packages a shared library as a deb and an rpm";
     // A package the machine provides, which CI reads back from the package.
-    opt.depends    = {"bash"};
-    return mcpp::dist::deb::generate(opt) && mcpp::dist::rpm::generate(opt) ? 0 : 1;
+    // The staged library's own lower bounds (glibc and libstdc++) are added
+    // automatically from `mcpp-package.json`; an explicit entry replaces the
+    // automatic package of the same name. Both packages name `bash`; each
+    // names its distribution's `libstdc++` package without the builder's GCC
+    // 16 floor, which a stock Ubuntu 24.04 (libstdc++6 14) does not satisfy.
+    auto deb_opt = opt;
+    deb_opt.depends = {"bash", "libstdc++6"};
+    auto rpm_opt = opt;
+    rpm_opt.depends = {"bash", "libstdc++"};
+    return mcpp::dist::deb::generate(deb_opt) && mcpp::dist::rpm::generate(rpm_opt) ? 0 : 1;
 }
