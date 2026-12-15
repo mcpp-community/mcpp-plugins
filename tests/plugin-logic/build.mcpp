@@ -157,6 +157,8 @@ t::context with_library_stage(t::context c, std::string_view doc = kLibraryPacka
               "\"location\": \"@prefix@/lib/x86_64-linux-gnu/libmathkit.so\", "
               "\"includes\": [\"@prefix@/include\"]}\n")
         .file("stage/mathkit-0.1.0/mcpp.toml", "[package]\n")
+        .file("stage/mathkit-0.1.0/LICENSE", "MIT\n")
+        .file("stage/mathkit-0.1.0/README.md", "# mathkit\n")
         .file("pkg/nfpm")
         .set("MCPP_PACK_STAGE_DIR", "{root}/stage/mathkit-0.1.0");
 }
@@ -1579,6 +1581,9 @@ int main(int argc, char** argv) {
               c.expect(mentions(yaml, R"(dst: "/usr/include/mathkit.h")"), "a header goes to /usr/include");
               c.expect(mentions(yaml, R"(dst: "/usr/include/mathkit/mathkit.cppm")"),
                        "a module interface goes under /usr/include/<name>");
+              c.expect(mentions(yaml, R"(dst: "/usr/share/doc/mathkit/copyright")")
+                       && mentions(yaml, R"(dst: "/usr/share/doc/mathkit/README.md")"),
+                       "the license and README go to /usr/share/doc/<name>, as a Debian package carries them");
               c.expect(!mentions(yaml, "/opt/") && !mentions(yaml, "/usr/bin/")
                        && !mentions(yaml, ".desktop") && !mentions(yaml, "mcpp-package.json")
                        && !mentions(yaml, "mcpp.toml"),
@@ -1615,6 +1620,9 @@ int main(int argc, char** argv) {
               const auto cps = r.file("out/linux-package/rpm/library/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps");
               c.expect(mentions(cps, "@prefix@/lib64/libmathkit.so") && !mentions(cps, "lib/x86_64-linux-gnu"),
                        "the CPS description points at /usr/lib64");
+              c.expect(mentions(yaml, R"(dst: "/usr/share/licenses/mathkit/LICENSE")")
+                       && mentions(yaml, R"(dst: "/usr/share/doc/mathkit/README.md")"),
+                       "the license goes to /usr/share/licenses/<name> and the README to /usr/share/doc/<name>");
               c.expect(r.has_line("mcpp:action=", {"mathkit-0.1.0-1.x86_64.rpm"}), "one artifact action names the rpm");
           } },
 

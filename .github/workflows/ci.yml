@@ -1527,12 +1527,14 @@ jobs:
           for f in /usr/lib/x86_64-linux-gnu/libmathkit.so /usr/lib/x86_64-linux-gnu/libmathkit.so.1 \
                    /usr/lib/x86_64-linux-gnu/pkgconfig/mathkit.pc \
                    /usr/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps \
-                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm; do
+                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm \
+                   /usr/share/doc/mathkit/README.md /usr/share/doc/mathkit/copyright; do
             grep -qx "$f" deb-files.txt || { echo "FAIL: $f is not in the library deb"; cat deb-files.txt; exit 1; }
           done
           for f in /usr/lib64/libmathkit.so /usr/lib64/libmathkit.so.1 \
                    /usr/lib64/pkgconfig/mathkit.pc /usr/lib64/cps/mathkit/mathkit.cps \
-                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm; do
+                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm \
+                   /usr/share/doc/mathkit/README.md /usr/share/licenses/mathkit/LICENSE; do
             grep -qx "$f" rpm-files.txt || { echo "FAIL: $f is not in the library rpm"; cat rpm-files.txt; exit 1; }
           done
           if grep -qE '/usr/bin/|\.desktop|mcpp\.toml|mcpp-package\.json|/opt/' deb-files.txt rpm-files.txt; then

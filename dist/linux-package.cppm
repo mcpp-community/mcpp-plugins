@@ -272,8 +272,14 @@ struct placement {
     std::string error;
 };
 
-inline placement place_library_file(std::string_view relative, const std::string& leg,
-                                    const std::string& name, const std::string& libdir) {
+inline bool is_license_name(std::string_view filename) {
+    return filename == "LICENSE" || filename == "COPYING"
+        || filename.starts_with("LICENSE.") || filename.starts_with("COPYING.");
+}
+
+inline placement place_library_file(std::string_view format, std::string_view relative,
+                                    const std::string& leg, const std::string& name,
+                                    const std::string& libdir) {
     if (relative == "mcpp.toml" || relative == "mcpp-package.json") return {};
     if (relative.starts_with("include/"))
         return {true, "/usr/include/" + std::string(relative.substr(8)), {}};
@@ -296,8 +302,15 @@ inline placement place_library_file(std::string_view relative, const std::string
         return {false, {}, std::format("the library staged '{}', which has no place in a distribution library layout",
                                        relative)};
     }
-    return {false, {}, std::format("the library staged '{}', which has no place in a distribution library layout",
-                                   relative)};
+    // Root extras (README, LICENSE, project documentation): the license file
+    // goes where each distribution looks for it, and the rest under the
+    // distribution's documentation directory.
+    const std::string_view base = std::string_view(relative).substr(relative.rfind('/') + 1);
+    if (is_license_name(base)) {
+        if (format == "deb") return {true, "/usr/share/doc/" + name + "/copyright", {}};
+        return {true, "/usr/share/licenses/" + name + "/" + std::string(base), {}};
+    }
+    return {true, "/usr/share/doc/" + name + "/" + std::string(relative), {}};
 }
 
 inline std::string desktop_entry(const options& opt, const std::string& name) {
@@ -469,7 +482,7 @@ inline plan plan_for(std::string_view format, options opt = {}) {
         const std::string relative = mcpp::plugins::names::relative_to(file, stage);
         std::string destination;
         if (library) {
-            auto placed = place_library_file(relative, leg, name, libdir);
+            auto placed = place_library_file(format, relative, leg, name, libdir);
             if (!placed.error.empty()) {
                 std::cerr << std::format("{}: {}\n", who, placed.error) << '\n';
                 p.reason = "cannot place staged file";
@@ -495,7 +508,9 @@ inline plan plan_for(std::string_view format, options opt = {}) {
         }
         const auto perms = std::filesystem::status(file, ec).permissions();
         const bool executable = (perms & std::filesystem::perms::owner_exec) != std::filesystem::perms::none;
-        contents += file_entry(source, destination, executable ? "0755" : "0644", mtime);
+        const bool documentation = destination.starts_with("/usr/share/doc/")
+                                || destination.starts_with("/usr/share/licenses/");
+        contents += file_entry(source, destination, (!documentation && executable) ? "0755" : "0644", mtime);
     }
 
     const auto launcher_file = work / "launcher";
