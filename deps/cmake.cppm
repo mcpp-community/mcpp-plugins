@@ -143,8 +143,11 @@ inline std::string cmake_system_name(std::string_view os) {
 // CMake's native option handling escapes each response-file reference for the
 // selected generator. A content-derived file name also invalidates commands
 // when the arguments change, without rewriting unchanged response files.
-inline std::string contract_reader() {
-    return R"cmake(include_guard(GLOBAL)
+inline std::string contract_reader(const std::string& graph_abi_root = {},
+                                  const std::vector<std::string>& graph_lib_dirs = {}) {
+    std::string text = R"cmake(include_guard(GLOBAL)
+set(_mcpp_graph_abi_root @MCPP_GRAPH_ABI_ROOT@)
+set(_mcpp_graph_lib_dirs @MCPP_GRAPH_LIB_DIRS@)
 if(CMAKE_VERSION VERSION_LESS 3.19)
  message(FATAL_ERROR "mcpp.deps.cmake: target contracts require CMake 3.19 or later")
 endif()
@@ -157,46 +160,75 @@ string(JSON _mcpp_dialect GET "${_mcpp_contract}" dialect)
 if(NOT _mcpp_dialect MATCHES "^(gnu|msvc)$")
  message(FATAL_ERROR "mcpp.deps.cmake: unsupported command dialect '${_mcpp_dialect}'")
 endif()
-function(_mcpp_rsp out)
+function(_mcpp_encode out _word)
+ if(_mcpp_dialect STREQUAL "msvc")
+  set(_encoded "\"")
+  set(_slashes "")
+  string(LENGTH "${_word}" _length)
+  if(_length GREATER 0)
+   math(EXPR _end "${_length} - 1")
+   foreach(_j RANGE ${_end})
+    string(SUBSTRING "${_word}" ${_j} 1 _char)
+    if(_char STREQUAL [[\]])
+     string(APPEND _slashes [[\]])
+    else()
+     if(_char STREQUAL [["]])
+      string(APPEND _encoded "${_slashes}${_slashes}" [[\"]])
+     else()
+      string(APPEND _encoded "${_slashes}${_char}")
+     endif()
+     set(_slashes "")
+    endif()
+   endforeach()
+  endif()
+  string(APPEND _encoded "${_slashes}${_slashes}\"")
+ else()
+  string(REPLACE [[\]] [[\\]] _encoded "${_word}")
+  string(REPLACE [["]] [[\"]] _encoded "${_encoded}")
+  set(_encoded "\"${_encoded}\"")
+ endif()
+ set(${out} "${_encoded}" PARENT_SCOPE)
+endfunction()
+function(_mcpp_rsp out mode)
  string(JSON _args GET "${_mcpp_contract}" ${ARGN})
  string(JSON _n LENGTH "${_args}")
  set(_content "")
- if(_n GREATER 0)
-  math(EXPR _last "${_n} - 1")
-  foreach(_i RANGE ${_last})
-   string(JSON _word GET "${_args}" ${_i})
-   if(_mcpp_dialect STREQUAL "gnu" AND _word STREQUAL "")
-    message(FATAL_ERROR "mcpp.deps.cmake: an empty GNU argument cannot be represented portably in a compiler response file")
-   endif()
-   if(_mcpp_dialect STREQUAL "msvc")
-    set(_encoded "\"")
-    set(_slashes "")
-    string(LENGTH "${_word}" _length)
-    if(_length GREATER 0)
-     math(EXPR _end "${_length} - 1")
-     foreach(_j RANGE ${_end})
-      string(SUBSTRING "${_word}" ${_j} 1 _char)
-      if(_char STREQUAL [[\]])
-       string(APPEND _slashes [[\]])
-      else()
-       if(_char STREQUAL [["]])
-        string(APPEND _encoded "${_slashes}${_slashes}" [[\"]])
-       else()
-        string(APPEND _encoded "${_slashes}${_char}")
-       endif()
-       set(_slashes "")
-      endif()
-     endforeach()
+ set(_prefix "")
+ set(_i 0)
+ while(_i LESS _n)
+  string(JSON _word GET "${_args}" ${_i})
+  if(mode STREQUAL "compile" AND NOT _mcpp_graph_abi_root STREQUAL ""
+     AND _word STREQUAL "-isystem")
+   math(EXPR _ni "${_i} + 1")
+   if(_ni LESS _n)
+    string(JSON _next GET "${_args}" ${_ni})
+    string(FIND "${_next}" "${_mcpp_graph_abi_root}/" _at)
+    if(_at EQUAL 0 OR _next STREQUAL _mcpp_graph_abi_root)
+     _mcpp_encode(_e1 "${_word}")
+     _mcpp_encode(_e2 "${_next}")
+     string(APPEND _prefix "${_e1}\n${_e2}\n")
+     math(EXPR _i "${_i} + 2")
+     continue()
     endif()
-    string(APPEND _encoded "${_slashes}${_slashes}\"")
-   else()
-    string(REPLACE [[\]] [[\\]] _encoded "${_word}")
-    string(REPLACE [["]] [[\"]] _encoded "${_encoded}")
-    set(_encoded "\"${_encoded}\"")
    endif()
-   string(APPEND _content "${_encoded}\n")
+  endif()
+  if(_mcpp_dialect STREQUAL "gnu" AND _word STREQUAL "")
+   message(FATAL_ERROR "mcpp.deps.cmake: an empty GNU argument cannot be represented portably in a compiler response file")
+  endif()
+  _mcpp_encode(_encoded "${_word}")
+  string(APPEND _content "${_encoded}\n")
+  math(EXPR _i "${_i} + 1")
+ endwhile()
+ if(mode STREQUAL "link" AND NOT _mcpp_graph_lib_dirs STREQUAL "")
+  foreach(_dir IN LISTS _mcpp_graph_lib_dirs)
+   if(NOT _dir STREQUAL "")
+    _mcpp_encode(_e1 "-L${_dir}")
+    _mcpp_encode(_e2 "-Wl,-rpath,${_dir}")
+    string(APPEND _prefix "${_e1}\n${_e2}\n")
+   endif()
   endforeach()
  endif()
+ set(_content "${_prefix}${_content}")
  if(_mcpp_dialect STREQUAL "msvc")
   string(ASCII 239 187 191 _bom)
   string(PREPEND _content "${_bom}")
@@ -247,15 +279,83 @@ foreach(_lang c cxx asm)
  if(NOT _target STREQUAL "")
   set(CMAKE_${_upper}_COMPILER_TARGET "${_target}")
  endif()
- _mcpp_rsp(_option compile ${_lang} args)
+ _mcpp_rsp(_option compile compile ${_lang} args)
  add_compile_options("$<$<COMPILE_LANGUAGE:${_upper}>:${_option}>")
 endforeach()
 string(JSON CMAKE_AR GET "${_mcpp_contract}" link archiver)
-_mcpp_rsp(_option link args)
+_mcpp_rsp(_option link link args)
 add_link_options("${_option}")
 )cmake";
+    auto fill = [&text](std::string_view token, const std::string& value) {
+        for (std::size_t at = text.find(token); at != std::string::npos; at = text.find(token, at + value.size()))
+            text.replace(at, token.size(), value);
+    };
+    using mcpp::deps::bracket;
+    std::string dirs;
+    for (auto const& d : graph_lib_dirs) {
+        if (!dirs.empty()) dirs += ';';
+        dirs += d;
+    }
+    fill("@MCPP_GRAPH_ABI_ROOT@", bracket(graph_abi_root));
+    fill("@MCPP_GRAPH_LIB_DIRS@", bracket(dirs));
+    return text;
 }
 
+// The runtime library directories of a graph-supplied C++ ABI package under
+// its root: the directories holding libstdc++ itself, found rather than
+// spelled so the provider's layout is not repeated here.
+inline std::vector<std::string> graph_libstdcxx_dirs(const std::string& root) {
+    std::vector<std::string> out;
+    if (root.empty()) return out;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    auto holds = [&](const fs::path& dir) {
+        std::error_code de;
+        for (fs::directory_iterator it(dir, de), end; !de && it != end; it.increment(de)) {
+            if (it->path().filename().string().starts_with("libstdc++")) return true;
+        }
+        return false;
+    };
+    auto add = [&](const fs::path& dir) {
+        std::error_code de;
+        if (!fs::is_directory(dir, de) || !holds(dir)) return;
+        const auto s = mcpp::deps::generic(dir);
+        if (std::ranges::find(out, s) == out.end()) out.push_back(s);
+    };
+    const fs::path base(root);
+    add(base);
+    add(base / "lib");
+    add(base / "lib64");
+    for (fs::directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code de;
+        if (!it->is_directory(de)) continue;
+        add(it->path());
+        add(it->path() / "lib");
+        add(it->path() / "lib64");
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+// The toolchain file that hands CMake the two prefixes mcpp passes to its GCC
+// payload: both apply to compiler probes and to targets, and user flags (from
+// cache_args or the environment) stay intact.
+inline std::string gcc_toolchain_file(const std::string& sysroot, const std::string& binutils) {
+    std::vector<std::string> flags;
+    if (!sysroot.empty()) flags.push_back("--sysroot=" + sysroot);
+    if (!binutils.empty()) flags.push_back("-B" + binutils);
+    if (flags.empty()) return {};
+    using mcpp::deps::bracket;
+    std::string list;
+    for (auto const& f : flags) {
+        if (!list.empty()) list += ' ';
+        list += bracket(f);
+    }
+    std::string text = "# Written by mcpp.deps.cmake: the GCC payload's sysroot and binutils prefixes.\n"
+                       "add_compile_options(" + list + ")\n"
+                       "add_link_options(" + list + ")\n";
+    return text;
+}
 // The variable a `-D<name>[:<type>]=<value>` argument defines; empty for any
 // other argument.
 inline std::string_view defined_variable(std::string_view arg) {
@@ -582,15 +682,26 @@ inline prefix use(const options& opt) {
     // the action reads when it runs. The toolset this program resolves is the
     // machine's, and a cross build linked with it would not be the target's.
     const std::string targetTriple = mcpp::target(), hostTriple = mcpp::host();
-    const bool contract = !chosen && !targetTriple.empty() && !hostTriple.empty()
-                          && targetTriple != hostTriple;
+    const bool cross = !chosen && !targetTriple.empty() && !hostTriple.empty()
+                       && targetTriple != hostTriple;
     auto resolvedTools = visualStudio ? ts::resolve(opt.toolset) : ts::resolve_named(opt.toolset);
-    if (!resolvedTools && !contract) {
+    if (!resolvedTools && !cross) {
         std::cerr << std::format("{}: {}\n", who, resolvedTools.error());
         return {};
     }
     const ts::resolved_tools noTools{};
     const ts::resolved_tools* tools = resolvedTools ? &*resolvedTools : &noTools;
+    // A GRAPH-SUPPLIED libstdc++ UNDER CLANG (0.30.0). The toolset names
+    // clang++ and Ninja, but what makes the subproject agree with the program
+    // is the target side the engine compiles with: the graph package's C++
+    // headers before the C library's, `-nostdinc++`, and libstdc++'s own
+    // runtime directory on the link. The engine's contract states all of it,
+    // so the build reads that contract the way a cross build does.
+    const bool graphLibstdcxx = !chosen && !visualStudio
+        && tools->how == ts::mechanism::chain && !tools->cxx.empty()
+        && tools->cxx_stdlib == "libstdc++" && !tools->cxx_abi_root.empty()
+        && std::string_view(mcpp::compiler()) == "clang";
+    const bool contract = !chosen && (cross || graphLibstdcxx);
     const std::string crt = opt.crt_linkage.empty() ? tools->crt : opt.crt_linkage;
     if (!crt.empty() && crt != "static" && crt != "dynamic") {
         std::cerr << std::format("{}: options::crt_linkage is '{}'; it is \"static\" or \"dynamic\".\n",
@@ -611,7 +722,10 @@ inline prefix use(const options& opt) {
     // A CMake cache configured without a toolchain does not begin loading a
     // newly supplied toolchain on reconfigure. Give this representation its
     // own build directory instead of retaining legacy flattened CMAKE_*_FLAGS.
-    if (contract) key = "contract-rsp1;" + targetTriple + ";system;" + systemName;
+    if (contract) {
+        key = "contract-rsp1;" + targetTriple + ";system;" + systemName;
+        if (graphLibstdcxx) key += ";graph-libstdcxx;" + tools->cxx_abi_root;
+    }
     else if (useNinja) key = "ninja;" + tools->identity + ";" + tools->cxx;
     else if (named) key = "named;" + tools->identity + ";" + tools->cxx;
     else if (instance) key = "instance;" + tools->instance_dir + ";" + tools->toolset_version;
@@ -650,6 +764,10 @@ inline prefix use(const options& opt) {
         const std::string desc   = "CMAKE " + name;
         const fs::path    script = base / (name + ".cmake");
         const fs::path contractScript = base / (name + "-contract.cmake");
+        const fs::path toolchainScript = base / (name + "-toolchain.cmake");
+        const bool gccToolchain = named && !tools->msvc_abi
+            && std::string_view(mcpp::compiler()) == "gcc"
+            && (!tools->sysroot.empty() || !tools->binutils_dir.empty());
         using mcpp::deps::bracket;
         // Each configure argument, and the same argument as the cache key
         // states it: with no path of this machine. The subproject's three
@@ -688,7 +806,16 @@ inline prefix use(const options& opt) {
                 if (!tools->rc.empty()) tool("CMAKE_RC_COMPILER", tools->rc);
                 if (!tools->mt.empty()) tool("CMAKE_MT", tools->mt);
                 if (!tools->ld.empty()) tool("CMAKE_LINKER", tools->ld);
+            } else if (!tools->ar.empty()) {
+                tool("CMAKE_AR", tools->ar);
             }
+        }
+        if (gccToolchain) {
+            arg("-DCMAKE_TOOLCHAIN_FILE=" + mcpp::deps::generic(toolchainScript),
+                "-DCMAKE_TOOLCHAIN_FILE=<toolchain>");
+            mcpp::plugins::fs::write_if_changed(toolchainScript,
+                gcc_toolchain_file(tools->sysroot, tools->binutils_dir));
+            keyed.push_back("toolchain gcc");
         }
         if (instance) {
             // CMake's documented selection of a Visual Studio instance and of
@@ -707,14 +834,19 @@ inline prefix use(const options& opt) {
         }
         for (auto const& x : opt.cache_args) same(x);
         if (contract) {
-            same("-DCMAKE_SYSTEM_NAME=" + systemName);
+            if (cross) same("-DCMAKE_SYSTEM_NAME=" + systemName);
             // Compiler probes need no executable startup files or link
             // runtime; subproject targets retain their actual target kind.
             same("-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY");
             arg("-DCMAKE_TOOLCHAIN_FILE=" + mcpp::deps::generic(contractScript),
                 "-DCMAKE_TOOLCHAIN_FILE=<contract>");
-            mcpp::plugins::fs::write_if_changed(contractScript, contract_reader());
+            const auto graphDirs = graphLibstdcxx
+                ? graph_libstdcxx_dirs(tools->cxx_abi_root)
+                : std::vector<std::string>{};
+            mcpp::plugins::fs::write_if_changed(contractScript,
+                contract_reader(graphLibstdcxx ? tools->cxx_abi_root : std::string{}, graphDirs));
             keyed.push_back("contract " + targetTriple);
+            if (graphLibstdcxx) keyed.push_back("graph-libstdcxx");
         }
 
         std::string steps;
@@ -765,7 +897,7 @@ inline prefix use(const options& opt) {
         a.arg("-P").arg(scriptS.c_str());
         // Named tools run with the environment the engine runs them with, and
         // their directories first on PATH.
-        if (named) {
+        if (named || graphLibstdcxx) {
             for (auto const& [k, v] : tools->env) a.env(k.c_str(), v.c_str());
             if (!tools->path_dirs.empty()) {
                 const char sep = ts::path_separator();
@@ -785,6 +917,7 @@ inline prefix use(const options& opt) {
         a.input(cmake.c_str());
         a.input(scriptS.c_str());
         if (contract) a.input(mcpp::deps::generic(contractScript).c_str());
+        if (gccToolchain) a.input(mcpp::deps::generic(toolchainScript).c_str());
         for (auto const& f : files) a.input(f.c_str());
         mcpp::deps::watch_tree(source);
         a.output(stamp.c_str());

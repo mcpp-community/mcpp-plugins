@@ -2011,6 +2011,12 @@ jobs:
       - name: deps-cmake keeps an installation and takes it for the same key
         run: bash .github/scripts/check-deps-and-qt.sh cmake-cache
 
+      # 0.30.0: a C++ CMake subproject over a graph-supplied libstdc++ (clang
+      # with gcc.libstdcxx) is compiled with the graph's headers and runtime,
+      # and links into the program that uses the same graph library.
+      - name: deps-cmake compiles a CMake subproject over a graph-supplied libstdc++
+        run: bash .github/scripts/check-deps-and-qt.sh cmake-graph-stdlib
+
       # 0.21.0: a subproject of a build for another target is compiled from the
       # engine's contract for it (mcpp 2026.10.30.1+): musl from a glibc machine.
       - name: deps-cmake compiles a cross build's subproject from the engine's contract

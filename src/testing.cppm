@@ -52,7 +52,8 @@ namespace mcpp::plugins::testing::detail {
 inline constexpr std::string_view kKeys[] = {
     "MCPP_TARGET", "MCPP_TARGET_OS", "MCPP_TARGET_ARCH", "MCPP_TARGET_ENV", "MCPP_HOST",
     "MCPP_PROFILE", "MCPP_ACCEL", "MCPP_OUT_DIR", "MCPP_MANIFEST_DIR", "MCPP_TOOLCHAIN_DIR",
-    "MCPP_TOOLCHAIN_SYSROOT", "MCPP_COMPILER", "MCPP_CXX_STDLIB", "MCPP_TARGET_SYSROOT",
+    "MCPP_TOOLCHAIN_SYSROOT", "MCPP_TOOLCHAIN_BINUTILS_DIR", "MCPP_COMPILER", "MCPP_CXX_STDLIB",
+    "MCPP_CXX_ABI_ROOT", "MCPP_TARGET_SYSROOT",
     "MCPP_PKG_NAME", "MCPP_PKG_NAMESPACE", "MCPP_PKG_VERSION", "MCPP_PACK_FORMAT",
     "MCPP_PACK_STAGE_DIR",
     "MCPP_TOOL_CC", "MCPP_TOOL_CXX", "MCPP_TOOL_LD", "MCPP_TOOL_AR", "MCPP_TOOL_RC",
@@ -164,6 +165,8 @@ inline context linux_gcc() {
         .set("MCPP_TARGET_OS", "linux").set("MCPP_TARGET_ARCH", "x86_64").set("MCPP_TARGET_ENV", "gnu")
         .set("MCPP_PROFILE", "dev").set("MCPP_COMPILER", "gcc").set("MCPP_CXX_STDLIB", "libstdc++")
         .set("MCPP_TOOLCHAIN_DIR", "{root}/gcc")
+        .set("MCPP_TOOLCHAIN_SYSROOT", "{root}/glibc")
+        .set("MCPP_TOOLCHAIN_BINUTILS_DIR", "{root}/binutils")
         .set("MCPP_TOOL_CC", "{root}/gcc/bin/gcc").set("MCPP_TOOL_CXX", "{root}/gcc/bin/g++")
         .set("MCPP_TOOL_LD", "{root}/gcc/bin/g++").set("MCPP_TOOL_AR", "{root}/gcc/bin/gcc-ar")
         .set("MCPP_ABI_TOOL_CC", "{root}/gcc/bin/gcc").set("MCPP_ABI_TOOL_CXX", "{root}/gcc/bin/g++")

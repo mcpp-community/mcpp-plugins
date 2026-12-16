@@ -1,0 +1,28 @@
+# Fixture: a C++ CMake subproject compiled by clang against a graph-supplied
+# libstdc++ (`gcc.libstdcxx`). The payload's C++ library is replaced by the
+# graph package; the subproject's objects must use the same library as the
+# program that links them, or the static archive fails at link.
+[package]
+name        = "cmake-graph-stdlib"
+version     = "0.1.0"
+description = "Fixture: a CMake subproject compiled against a graph-supplied libstdc++"
+license     = "Apache-2.0"
+authors     = ["mcpp-community"]
+
+[language]
+standard   = "c++23"
+modules    = true
+import_std = true
+
+[toolchain]
+default = "llvm@22.1.8"
+
+[target.'cfg(linux)'.dependencies.gcc]
+libstdcxx = "16.1.0.1"
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["deps-cmake"], host-module = true }
+
+[targets.cmake-graph-stdlib]
+kind = "bin"
+main = "src/main.cpp"
