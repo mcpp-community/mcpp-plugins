@@ -246,15 +246,21 @@ files took several times longer than under Ninja. `generator = visual_studio`
 keeps that generator for a subproject that needs MSBuild; without an instance
 it is the default.
 
-**The Linux GCC payload (0.30.0).** `mcpp.plugins.toolset::resolve_named`
-hands the row over as a `chain`: the payload's compilers and archiver are
-named, with `mcpp::toolchain_sysroot()` and `mcpp::toolchain_binutils_dir()`
-on the `resolved_tools`. `deps-cmake` writes `<name>-toolchain.cmake` with
-those two prefixes as `add_compile_options` and `add_link_options`, so CMake's
-compiler probes and every target use mcpp's sysroot and binutils while user
-flags (from `cache_args` or the environment) stay intact. The installation is
-keyed by the toolset identity like the other named toolsets. `resolve` (used
-by `deps-vcpkg`) still answers `detected` on this row and states why.
+**The Linux GCC payload (0.30.0, payload-first mode 0.30.1).**
+`mcpp.plugins.toolset::resolve_named` hands the row over as a `chain`: the
+payload's compilers and archiver are named, with `mcpp::toolchain_sysroot()`
+and `mcpp::toolchain_binutils_dir()` on the `resolved_tools`. When the home
+resolves the payload in sysroot mode, `deps-cmake` writes
+`<name>-toolchain.cmake` with those two prefixes as `add_compile_options` and
+`add_link_options`, so CMake's compiler probes and every target use mcpp's
+sysroot and binutils while user flags (from `cache_args` or the environment)
+stay intact; that installation is keyed by the toolset identity like the other
+named toolsets. In payload-first mode (`toolchain_sysroot()` empty, as on a
+fresh home) the engine compiles with `-isysroot <glibc>`, `-idirafter`, `-B`
+and glibc library directories; `deps-cmake` reads the engine's contract for
+the configuration at action time instead, and that installation is not kept
+in the cache. `resolve` (used by `deps-vcpkg`) still answers `detected` on
+this row and states why.
 
 **A graph-supplied libstdc++ under clang (0.30.0).** When a clang toolset's
 C++ library comes from the graph (`mcpp::cxx_stdlib() == "libstdc++"` and
@@ -341,8 +347,8 @@ included since 0.30.0) and `instance`, and on the MSVC ABI the ABI's own
 compilers, since the identity there is the MSVC toolset's and a row compiler
 (`.cc = row`, clang-cl) is not in it. Under `detected`, and where the project
 names its own compilers, CMake finds the compiler while it configures. Those
-installations are built as in 0.17.0; contract builds (cross targets and
-graph-supplied libstdc++) are not kept.
+installations are built as in 0.17.0; contract builds (cross targets,
+payload-first GCC rows and graph-supplied libstdc++) are not kept.
 
 **Only an installation that can move is kept.** The installation starts from an
 empty prefix, and before it is kept its text files (`.cmake`, `.pc`, `.la`,

@@ -795,6 +795,28 @@ int main(int argc, char** argv) {
                        "the named GCC toolset is keyed");
           } },
 
+        { "cmake: a GCC payload without a sysroot prefix uses the engine's contract",
+          with_subproject(t::row::linux_gcc().set("MCPP_TOOLCHAIN_SYSROOT", "")),
+          [] { return cmake_use(); },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto script = r.file("out/deps-cmake/greet/greet.cmake");
+              const auto contract = r.file("out/deps-cmake/greet/greet-contract.cmake");
+              c.expect(script.find("-DCMAKE_TOOLCHAIN_FILE=") != std::string::npos
+                       && script.find("greet-contract.cmake") != std::string::npos,
+                       "payload-first GCC flags arrive through the engine's contract");
+              c.expect(script.find("greet-toolchain.cmake") == std::string::npos,
+                       "no partial prefix toolchain file is written");
+              c.expect(contract.find("add_compile_options") != std::string::npos
+                       && contract.find("add_link_options") != std::string::npos,
+                       "the contract toolchain carries the engine's flags");
+              c.expect(r.line("mcpp:action=", {"deps-cmake:greet"}).find("MCPP_CONTRACT=${mcpp.contract}")
+                           != std::string::npos,
+                       "the contract path is passed to the action");
+              c.expect(script.find("AN INSTALLATION IS BUILT ONCE") == std::string::npos,
+                       "a contract build is not keyed");
+          } },
+
         { "cmake: toolset = detected keeps CMake's own compiler and no key",
           with_subproject(t::row::linux_gcc()),
           [] {

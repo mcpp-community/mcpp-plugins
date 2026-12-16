@@ -1,6 +1,6 @@
 # `deps-cmake` keeps the subproject on mcpp's resolved C++ toolset
 
-Date: 2026-12-16
+Date: 2026-12-16 (updated 2026-12-17 for 0.30.1)
 Issue: `mcpp-community/mcpp-plugins#79`
 Scope: `src/toolset.cppm`, `deps/cmake.cppm`, `src/testing.cppm`,
 `tests/plugin-logic/`, `tests/cmake-graph-stdlib/`, `docs/40-deps.md`
@@ -43,6 +43,28 @@ Scope: `src/toolset.cppm`, `deps/cmake.cppm`, `src/testing.cppm`,
   directories (found under the ABI root, e.g. `lib/` holding `libstdc++*`) are
   added to the link response file as `-L` and `-Wl,-rpath`. Contract builds are
   not kept in the installation cache.
+
+## Follow-up: GCC payload-first mode (0.30.1)
+
+A fresh mcpp home resolves the GCC payload in payload-first mode: the engine
+compiles with `-isysroot <glibc>`, `-idirafter <glibc>/include`, `-B <binutils>`
+and glibc `-B`/`-L`/`-rpath`/loader link flags, and `mcpp::toolchain_sysroot()`
+is empty. The 0.30.0 toolchain file therefore carried only `-B`, and CMake's
+compiler probe failed to link (`crt1.o`, `crti.o`, `-lm` missing) — found by
+running the `llvm-libclang-cmake` consumer against a fresh test home.
+
+`deps-cmake` now uses the engine contract for a GCC row whose
+`toolchain_sysroot()` is empty (0.30.1): the contract carries the complete
+payload-first target side (`-isysroot`, `-idirafter`, kernel includes, `-B`,
+link directories, loader and clean specs), and the same contract reader sets
+CMake's compilers and archiver. The sysroot-mode row keeps the cached
+toolchain file from 0.30.0. Contract builds stay out of the installation
+cache.
+
+Measured locally in a fresh home with gcc@16.2.0 and the payload-first flags:
+`tests/cmake-consumer` (C + CMake shared library) configured, linked and ran;
+the `llvm-libclang-cmake` consumer built and its test passed. `plugin-logic`
+covers both sysroot-mode and payload-first rows.
 
 ## Measurements
 
