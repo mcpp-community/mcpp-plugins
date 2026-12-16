@@ -701,7 +701,17 @@ inline prefix use(const options& opt) {
         && tools->how == ts::mechanism::chain && !tools->cxx.empty()
         && tools->cxx_stdlib == "libstdc++" && !tools->cxx_abi_root.empty()
         && std::string_view(mcpp::compiler()) == "clang";
-    const bool contract = !chosen && (cross || graphLibstdcxx);
+    // A GCC PAYLOAD WITHOUT A SYSROOT PREFIX (0.30.1). A home whose payloads
+    // resolve in payload-first mode compiles with `-isysroot <glibc>` and
+    // `-idirafter <glibc>/include` plus `-B` and glibc library directories the
+    // engine's command lines carry; `toolchain_sysroot()` is empty there. The
+    // engine contract states the same target side for a CMake build, so the
+    // row uses it rather than a partial handover.
+    const bool gccContract = !chosen && !visualStudio
+        && tools->how == ts::mechanism::chain && !tools->cxx.empty()
+        && !tools->msvc_abi && std::string_view(mcpp::compiler()) == "gcc"
+        && tools->sysroot.empty();
+    const bool contract = !chosen && (cross || graphLibstdcxx || gccContract);
     const std::string crt = opt.crt_linkage.empty() ? tools->crt : opt.crt_linkage;
     if (!crt.empty() && crt != "static" && crt != "dynamic") {
         std::cerr << std::format("{}: options::crt_linkage is '{}'; it is \"static\" or \"dynamic\".\n",
@@ -725,6 +735,7 @@ inline prefix use(const options& opt) {
     if (contract) {
         key = "contract-rsp1;" + targetTriple + ";system;" + systemName;
         if (graphLibstdcxx) key += ";graph-libstdcxx;" + tools->cxx_abi_root;
+        if (gccContract) key += ";gcc-payload-first";
     }
     else if (useNinja) key = "ninja;" + tools->identity + ";" + tools->cxx;
     else if (named) key = "named;" + tools->identity + ";" + tools->cxx;
@@ -897,7 +908,7 @@ inline prefix use(const options& opt) {
         a.arg("-P").arg(scriptS.c_str());
         // Named tools run with the environment the engine runs them with, and
         // their directories first on PATH.
-        if (named || graphLibstdcxx) {
+        if (named || graphLibstdcxx || gccContract) {
             for (auto const& [k, v] : tools->env) a.env(k.c_str(), v.c_str());
             if (!tools->path_dirs.empty()) {
                 const char sep = ts::path_separator();
