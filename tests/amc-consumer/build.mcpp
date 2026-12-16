@@ -1,0 +1,31 @@
+// The whole integration: options name the interface surface and the
+// projections; `configure` turns them into declared `amc build`,
+// `amc generate` and optional `amc verify` / `amc metadata` actions.
+import std;
+import mcpp;
+import mcpp.rules.amc;
+
+int main() {
+    mcpp::rules::amc::options o;
+    o.input.files        = {"include/amc_demo.hpp"};
+    o.input.symbols      = {"AmcDemoCounter", "amc_demo_next"};
+    o.input.include_dirs = {"include"};
+    o.projections        = {
+        {.language = "cpp"},
+        {.language = "rust"},
+        {.language = "zig"},
+        {.language = "lua"},
+    };
+    o.metadata = true;
+
+    // A consumer that ships a frozen contract points at it; the fixture uses
+    // the variable so the harness can exercise the check and artifact choice.
+    if (const char *contract = std::getenv("AMC_DEMO_CONTRACT"); contract && *contract) {
+        o.verify             = contract;
+        o.verify_artifact    = "amc-consumer.abix";
+        o.verify_blocking    = true;
+    }
+    mcpp::rerun_if_env_changed("AMC_DEMO_CONTRACT");
+
+    return mcpp::rules::amc::configure(o) ? 0 : 1;
+}

@@ -1,0 +1,20 @@
+# Fixture for the WASM JavaScript/TypeScript feature combination:
+# `rules-amc-wasm-ts` adds the generated TypeScript helper's toolchain
+# (`xim:typescript` and the V8 runtime `xim:deno`) on request, and the plugin
+# type-checks the generated declarations with `tsc`.
+[package]
+name        = "amc-wasm-consumer"
+namespace   = "example"
+version     = "0.1.0"
+description = "Fixture: a WASM-safe surface projected to the TypeScript/JavaScript helper"
+license     = "Apache-2.0"
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["rules-amc-wasm-ts"], host-module = true }
+
+[build]
+sources = ["src/*.cpp"]
+
+[targets.app]
+kind = "bin"
+main = "src/main.cpp"

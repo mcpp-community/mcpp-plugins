@@ -1,7 +1,7 @@
 [package]
 name        = "plugins"
 namespace   = "mcpp"
-version     = "0.30.1"
+version     = "0.31.0"
 # The first mcpp release that speaks protocol 17 (SPEC-013, mcpp#847): the
 # platform's directives `mcpp.plugins.platform` states (`link_driver`,
 # `link_input`, `artifact_name`, `seal`, `run_host`), the `platform` phase, and
@@ -221,6 +221,42 @@ implies = ["rules-qt", "plugins-core"]
 [features.rules-python]
 sources = ["rules/python.cppm"]
 implies = ["plugins-core"]
+
+# `mcpp.rules.amc` -- the AMC interface compiler as declared build edges. Like
+# `rules-python` it claims no file extension and names no `rule_module`: the
+# interface surface (a header, a `.cppm` interface module or a full `.abic.toml`
+# manifest) and its projections are stated by a consumer's `build.mcpp`, not by
+# a source extension in `[build] sources`.
+#
+# The tool is the `xim:amc` runtime payload (`amc`, its providers and
+# `amc-providers.toml` in one tree), requested only when a build program has
+# not named its own tool, set `$AMC`, or placed `amc` on PATH.
+[features.rules-amc]
+sources = ["rules/amc.cppm"]
+implies = ["plugins-core"]
+
+# `xim:amc` runs on the machine that builds; it is resolved through
+# `mcpp.plugins.tool` and never installed before the build program asks.
+[feature-xlings.rules-amc]
+"xim:amc" = { version = ">=0.7.0", provision = "on-request" }
+
+# WASM JavaScript helper support: a V8 runtime (`deno`) for running the
+# generated host-side TypeScript/JavaScript codec. It is declared on request so
+# a project that never generates a TypeScript/JS projection downloads nothing.
+[features.rules-amc-wasm-js]
+implies = ["rules-amc"]
+
+[feature-xlings.rules-amc-wasm-js]
+"xim:deno" = { version = ">=2.9.8", provision = "on-request" }
+
+# WASM TypeScript helper support: the native TypeScript compiler (`tsc` 7)
+# checks the generated declarations. It implies `rules-amc-wasm-js` because the
+# helper's host runtime is V8; both payloads are installed only on request.
+[features.rules-amc-wasm-ts]
+implies = ["rules-amc-wasm-js"]
+
+[feature-xlings.rules-amc-wasm-ts]
+"xim:typescript" = { version = ">=7.0.2", provision = "on-request" }
 
 [features.rules-sycl]
 sources           = ["rules/sycl.cppm"]
