@@ -365,6 +365,34 @@ inline bool is_license_name(std::string_view filename) {
         || filename.starts_with("COPYING") || filename.starts_with("NOTICE");
 }
 
+// A license file the engine stages under `share/licenses/<package>/` (SPEC-014
+// §4.5.1), with the name it carries inside that directory; nothing for any
+// other path. A file there is a license whatever its name, because
+// `[package] license_files` may select `LEGAL/THIRD-PARTY.md`.
+inline std::optional<std::string_view> staged_license_relative(std::string_view relative) {
+    constexpr std::string_view prefix = "share/licenses/";
+    if (!relative.starts_with(prefix)) return std::nullopt;
+    auto rest = relative.substr(prefix.size());
+    const auto slash = rest.find('/');
+    if (slash == std::string_view::npos || slash == 0 || slash + 1 == rest.size()) return std::nullopt;
+    return rest.substr(slash + 1);
+}
+
+// Whether a staged metadata-path file is a license file: either under the
+// engine's `share/licenses/<package>/`, or a legacy root file named by the
+// default license set.
+inline bool is_staged_license(std::string_view relative) {
+    return staged_license_relative(relative).has_value() || is_license_name(basename_of(relative));
+}
+
+// The path a license file keeps inside a distribution's license or copyright
+// directory: its place below `share/licenses/<package>/`, or its own root
+// path for the legacy names.
+inline std::string_view license_relative(std::string_view relative) {
+    if (auto r = staged_license_relative(relative)) return *r;
+    return relative;
+}
+
 inline int license_priority(std::string_view relative) {
     const std::string base = basename_of(relative);
     if (base == "LICENSE") return 0;
@@ -385,12 +413,13 @@ struct library_layout {
 };
 
 inline std::string library_metadata_destination(const library_layout& l, std::string_view relative) {
-    if (is_license_name(basename_of(relative))) {
+    if (is_staged_license(relative)) {
+        const std::string_view rel = license_relative(relative);
         if (l.format == "deb")
             return relative == l.primary_license
                 ? "/usr/share/doc/" + l.name + "/copyright"
-                : "/usr/share/doc/" + l.name + "/" + std::string(relative);
-        return "/usr/share/licenses/" + l.name + "/" + std::string(relative);
+                : "/usr/share/doc/" + l.name + "/" + std::string(rel);
+        return "/usr/share/licenses/" + l.name + "/" + std::string(rel);
     }
     return "/usr/share/doc/" + l.name + "/" + std::string(relative);
 }
@@ -489,7 +518,7 @@ library_entries_of(const std::string& stage, std::string_view format,
     for (auto const& f : info.files) {
         if (f.role != "metadata" || !valid_staged_path(f.path)) continue;
         if (f.path.starts_with("lib/") || f.path.starts_with("include/") || f.path.starts_with("interface/")) continue;
-        if (!is_license_name(basename_of(f.path))) continue;
+        if (!is_staged_license(f.path)) continue;
         const int rank = license_priority(f.path);
         if (primary_license.empty() || rank < primary_rank || (rank == primary_rank && f.path < primary_license)) {
             primary_license = f.path;

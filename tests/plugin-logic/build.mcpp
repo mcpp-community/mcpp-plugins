@@ -144,7 +144,7 @@ constexpr std::string_view kLibraryPackage = R"({
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/pkgconfig/mathkit.pc", "role": "metadata", "sha256": "dd" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps", "role": "metadata", "sha256": "ee" },
     { "leg": null, "path": "mcpp.toml", "role": "metadata", "sha256": "ff" },
-    { "leg": null, "path": "LICENSE", "role": "metadata", "sha256": "11" },
+    { "leg": null, "path": "share/licenses/mathkit/LICENSE", "role": "metadata", "sha256": "11" },
     { "leg": null, "path": "README.md", "role": "metadata", "sha256": "22" }
   ]
 }
@@ -163,7 +163,7 @@ t::context with_library_stage(t::context c, std::string_view doc = kLibraryPacka
               "\"location\": \"@prefix@/lib/x86_64-linux-gnu/libmathkit.so\", "
               "\"includes\": [\"@prefix@/include\"]}\n")
         .file("stage/mathkit-0.1.0/mcpp.toml", "[package]\n")
-        .file("stage/mathkit-0.1.0/LICENSE", "MIT\n")
+        .file("stage/mathkit-0.1.0/share/licenses/mathkit/LICENSE", "MIT\n")
         .file("stage/mathkit-0.1.0/README.md", "# mathkit\n")
         .file("pkg/nfpm")
         .set("MCPP_PACK_STAGE_DIR", "{root}/stage/mathkit-0.1.0");
@@ -201,10 +201,10 @@ constexpr std::string_view kMultiLicenseLibraryPackage = R"({
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/pkgconfig/mathkit.pc", "role": "metadata", "sha256": "dd" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps", "role": "metadata", "sha256": "ee" },
     { "leg": null, "path": "mcpp.toml", "role": "metadata", "sha256": "ff" },
-    { "leg": null, "path": "LICENSE", "role": "metadata", "sha256": "11" },
-    { "leg": null, "path": "LICENCE", "role": "metadata", "sha256": "12" },
-    { "leg": null, "path": "COPYING", "role": "metadata", "sha256": "13" },
-    { "leg": null, "path": "NOTICE", "role": "metadata", "sha256": "14" },
+    { "leg": null, "path": "share/licenses/mathkit/LICENSE", "role": "metadata", "sha256": "11" },
+    { "leg": null, "path": "share/licenses/mathkit/LICENCE", "role": "metadata", "sha256": "12" },
+    { "leg": null, "path": "share/licenses/mathkit/COPYING", "role": "metadata", "sha256": "13" },
+    { "leg": null, "path": "share/licenses/mathkit/NOTICE", "role": "metadata", "sha256": "14" },
     { "leg": null, "path": "README.md", "role": "metadata", "sha256": "22" }
   ]
 }
@@ -212,9 +212,20 @@ constexpr std::string_view kMultiLicenseLibraryPackage = R"({
 
 t::context with_multi_license_stage(t::context c) {
     return with_library_stage(c, kMultiLicenseLibraryPackage)
-        .file("stage/mathkit-0.1.0/LICENCE", "licence\n")
-        .file("stage/mathkit-0.1.0/COPYING", "copying\n")
-        .file("stage/mathkit-0.1.0/NOTICE", "notice\n");
+        .file("stage/mathkit-0.1.0/share/licenses/mathkit/LICENCE", "licence\n")
+        .file("stage/mathkit-0.1.0/share/licenses/mathkit/COPYING", "copying\n")
+        .file("stage/mathkit-0.1.0/share/licenses/mathkit/NOTICE", "notice\n");
+}
+
+// A library whose `[package] license_files = ["LEGAL/THIRD-PARTY.md"]` selects a
+// file under `share/licenses/mathkit/` that is not one of the default names.
+t::context with_custom_license_stage(t::context c) {
+    const auto doc = replace_once(std::string(kLibraryPackage),
+        R"({ "leg": null, "path": "share/licenses/mathkit/LICENSE", "role": "metadata", "sha256": "11" },)",
+        R"({ "leg": null, "path": "share/licenses/mathkit/LICENSE", "role": "metadata", "sha256": "11" },
+    { "leg": null, "path": "share/licenses/mathkit/THIRD-PARTY.md", "role": "metadata", "sha256": "12" },)");
+    return with_library_stage(c, doc)
+        .file("stage/mathkit-0.1.0/share/licenses/mathkit/THIRD-PARTY.md", "third party\n");
 }
 
 constexpr std::string_view kI686LibraryPackage = R"({
@@ -1760,6 +1771,40 @@ int main(int argc, char** argv) {
                            "each license or notice file keeps its own name under the license directory");
               c.expect(mentions(yaml, R"(dst: "/usr/share/doc/mathkit/README.md")"),
                        "the README stays in the documentation directory");
+          } },
+
+        { "deb: a license_files selection under share/licenses/<name>/ installs under /usr/share/doc",
+          with_custom_license_stage(t::row::linux_gcc()).pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::deb::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/deb/nfpm.yaml");
+              c.expect(mentions(yaml, R"(dst: "/usr/share/doc/mathkit/copyright")"),
+                       "LICENSE stays the Debian copyright");
+              c.expect(mentions(yaml, R"(dst: "/usr/share/doc/mathkit/THIRD-PARTY.md")"),
+                       "a custom license file keeps its staged name under the docs directory");
+              c.expect(!mentions(yaml, R"(dst: "/usr/share/doc/mathkit/share/licenses/)"),
+                       "the staged license directory is not installed as a path");
+          } },
+
+        { "rpm: a license_files selection under share/licenses/<name>/ installs under /usr/share/licenses",
+          with_custom_license_stage(t::row::linux_gcc()).pack("rpm", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::rpm::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto yaml = r.file("out/linux-package/rpm/nfpm.yaml");
+              c.expect(mentions(yaml, R"(dst: "/usr/share/licenses/mathkit/THIRD-PARTY.md")"),
+                       "a custom license file keeps its staged name under /usr/share/licenses/<name>");
+              c.expect(!mentions(yaml, R"(dst: "/usr/share/licenses/mathkit/share/licenses/)"),
+                       "the staged license directory is not installed as a path");
           } },
 
         { "deb: i686 is Debian's i386 in the control field, file name and multiarch directory",
