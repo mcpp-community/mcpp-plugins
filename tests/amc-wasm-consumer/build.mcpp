@@ -1,0 +1,13 @@
+import std;
+import mcpp;
+import mcpp.rules.amc;
+
+int main() {
+    mcpp::rules::amc::options o;
+    o.input.files   = {"include/wasm_api.hpp"};
+    o.input.symbols = {"WasmPoint", "wasm_add", "wasm_make_point"};
+    o.projections   = {
+        {.language = "wasm", .args = {"--wasm-guest", "typescript"}},
+    };
+    return mcpp::rules::amc::configure(o) ? 0 : 1;
+}

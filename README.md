@@ -63,7 +63,7 @@ runs comes from is in [docs/02](docs/02-tool-sources.md).
 | `dist-apk` | Packs the native closure into a signed APK or App Bundle, with Java, Kotlin and Maven libraries. | [docs](docs/32-dist-apk.md) |
 
 <details>
-<summary><b>All 24 plugins</b> — feature, behaviour, doc; the modules and engine floors are in the <a href="docs/README.md#the-plugins">documentation index</a></summary>
+<summary><b>All 25 plugins</b> — feature, behaviour, doc; the modules and engine floors are in the <a href="docs/README.md#the-plugins">documentation index</a></summary>
 
 | feature | what it does | doc |
 |---|---|---|
@@ -74,6 +74,7 @@ runs comes from is in [docs/02](docs/02-tool-sources.md).
 | `rules-qt` | Runs `moc`, `uic`, `rcc` and Qt's Linguist tools as actions, links the Qt modules and places their runtime. | [docs](docs/11-rules-qt.md) | 
 | `rules-qml` | Builds a QML application: each module's `moc`, `qmltyperegistrar`, `qmlcachegen`, `rcc` and `qsb` chain as actions, Qt's QML modules the program imports placed beside it, and a `qt.conf`. Implies `rules-qt`. | [docs](docs/12-rules-qml.md) |
 | `rules-python` | Binds a C++23 module's surface to Python as a native CPython extension with nanobind, or as `extern "C"` glue and a `ctypes` wrapper with no Python build dependency. | [docs](docs/13-rules-python.md) |
+| `rules-amc` | Runs the AMC interface compiler as declared build edges: `.abix` contracts, C++ header/module, Rust, Zig, Lua and WASM projections, verify and metadata. | [docs](docs/14-rules-amc.md) |
 | `rules-slang` | Compiles Slang (`*.slang`) and embeds or places the result. | [docs](docs/10-rules.md#rules-slang) |
 | `rules-spirv` | Compiles GLSL and HLSL shader stages to SPIR-V and embeds or places the result. | [docs](docs/10-rules.md#rules-spirv) |
 | `rules-swift` | Compiles a package's `.swift` sources into one module the C and C++ sources call. | [docs](docs/10-rules.md#rules-swift) |

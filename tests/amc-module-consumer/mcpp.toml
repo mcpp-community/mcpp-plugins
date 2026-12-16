@@ -1,0 +1,29 @@
+# Fixture for the bidirectional C++ module path of `mcpp.rules.amc`:
+# a `.cppm` interface module is the contract input, and the C++ projection is
+# imported by a consumer as `skl.amc.generated.<package>` without a header.
+[package]
+name        = "amc-module-consumer"
+namespace   = "example"
+version     = "0.1.0"
+description = "Fixture: a .cppm interface projected to a generated C++ module consumed by import"
+license     = "Apache-2.0"
+
+[language]
+standard   = "c++23"
+modules    = true
+import_std = true
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["rules-amc"], host-module = true }
+
+[dependencies]
+skl.abix.model    = "0.7.1"
+skl.abix.metadata = "0.7.1"
+skl.abix.runtime  = "0.7.1"
+
+[build]
+sources = ["src/*.cpp", "src/*.cppm"]
+
+[targets.app]
+kind = "bin"
+main = "src/main.cpp"
