@@ -23,9 +23,10 @@
 // say where it installs, and an unlisted regular file is refused rather than
 // placed by a path guess. The package's runtime lower bounds are translated
 // into each distribution's package names when they are known (`glibc` to
-// `libc6` or `glibc`, `gcc-runtime` to `libstdc++6` or `libstdc++`); a project
-// supplements or replaces them with `options::depends` and can turn the
-// automatic entries off with `options::runtime_depends = false`.
+// `libc6 (>= X)` or `glibc >= X`, `gcc-runtime` to `libstdc++6` or `libstdc++`
+// without a version); a project supplements or replaces them with
+// `options::depends` and can turn the automatic entries off with
+// `options::runtime_depends = false`.
 //
 // EVERY FILE IS LISTED, WITH ITS MODE AND TIME STATED. nfpm's `tree` entry
 // keeps each source file's mtime and permissions, and measured on nfpm
@@ -298,7 +299,10 @@ inline staged_package read_staged(const std::string& stage) {
 
 // Debian's multiarch tuple for a target triple, which is also the directory
 // under `/usr/lib`. The common GNU triples already agree; the mismatched ones
-// (`i686`, `powerpc64le`, `arm`) are translated to the name Debian uses.
+// (`i686`, `arm`) are translated to the name Debian uses. The tuple is not the
+// architecture name: `ppc64el` is the architecture, and its tuple is
+// `powerpc64le-linux-gnu`, which the triple already is (`dpkg-architecture
+// -appc64el -qDEB_HOST_MULTIARCH`).
 inline std::string debian_multiarch(std::string_view triple) {
     const std::string arch = triple_arch(triple);
     if (arch == "i386" || arch == "i486" || arch == "i586" || arch == "i686" || arch == "x86") {
@@ -310,7 +314,7 @@ inline std::string debian_multiarch(std::string_view triple) {
         if (triple.find("eabihf") != std::string_view::npos) return "arm-linux-gnueabihf";
         if (triple.find("eabi") != std::string_view::npos) return "arm-linux-gnueabi";
     }
-    if (triple == "powerpc64le-linux-gnu" || triple == "ppc64le-linux-gnu") return "ppc64el-linux-gnu";
+    if (triple == "ppc64le-linux-gnu") return "powerpc64le-linux-gnu";
     return std::string(triple);
 }
 
@@ -629,10 +633,19 @@ map_xim_dependency(std::string_view format, const xim_dependency& d) {
         if (format == "deb") return std::pair{std::string("libc6"), std::format("libc6 (>= {})", d.version)};
         return std::pair{std::string("glibc"), std::format("glibc >= {}", d.version)};
     }
-    if (d.name == "gcc-runtime") {
-        if (format == "deb") return std::pair{std::string("libstdc++6"), std::format("libstdc++6 (>= {})", d.version)};
-        return std::pair{std::string("libstdc++"), std::format("libstdc++ >= {}", d.version)};
-    }
+    // THE C++ RUNTIME IS NAMED, NOT VERSIONED. The engine states the builder's
+    // GCC major as the bound (`xim:gcc-runtime@>=16`), which says what compiled
+    // the library, not what it needs: the library measured in
+    // tests/library-package-consumer needs only `GLIBCXX_3.4.32` (GCC 13.2's
+    // libstdc++) and runs on a GCC 14 one, while a distribution's `libstdc++6`
+    // is numbered by its own GCC, so `libstdc++6 (>= 16)` would refuse an
+    // install on Debian 13 and Ubuntu 24.04. A project that knows its need
+    // states it in `options::depends` (`libstdc++6 (>= 13.2)`), which replaces
+    // this entry. glibc is different: its bound is the highest symbol version
+    // the library references, which is exactly what `libc6 (>= X)` says.
+    if (d.name == "gcc-runtime")
+        return format == "deb" ? std::pair{std::string("libstdc++6"), std::string("libstdc++6")}
+                               : std::pair{std::string("libstdc++"), std::string("libstdc++")};
     return std::nullopt;
 }
 
