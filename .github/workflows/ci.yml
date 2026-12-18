@@ -1540,7 +1540,7 @@ jobs:
           rpm_requires=$(rpm -qp --requires "$rpm")
           grep -qx bash <<<"$rpm_requires" \
             && grep -Eq '^glibc >= [0-9]' <<<"$rpm_requires" \
-            && grep -qx 'libstdc\+\+' <<<"$rpm_requires" \
+            && grep -Fxq 'libstdc++' <<<"$rpm_requires" \
             && ! grep -Eq '^libstdc\+\+ >= ' <<<"$rpm_requires" \
             || { echo "FAIL: the library rpm's runtime dependencies"; echo "$rpm_requires"; exit 1; }
 
