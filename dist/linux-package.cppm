@@ -622,7 +622,9 @@ inline std::optional<xim_dependency> parse_xim_dependency(std::string_view dep) 
     auto version = dep.substr(at + 1);
     if (version.starts_with(">=")) version.remove_prefix(2);
     else if (version.starts_with("=") || version.starts_with(">")) version.remove_prefix(1);
-    if (version.empty()) return std::nullopt;
+    // A version the target's relation syntax can carry: the engine writes a
+    // lower bound (`>=2.38`); a caret, tilde or wildcard has no equal there.
+    if (version.empty() || !std::isdigit(static_cast<unsigned char>(version.front()))) return std::nullopt;
     d.version = std::string(version);
     return d;
 }

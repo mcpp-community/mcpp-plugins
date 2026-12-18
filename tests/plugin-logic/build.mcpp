@@ -2149,6 +2149,37 @@ int main(int argc, char** argv) {
               c.expect(!mentions(r.errors, "no launcher"), "no launcher diagnostic masks the metadata error");
           } },
 
+        { "deb: a staged deps entry that is not a list of strings is refused with the leg named",
+          with_library_stage(t::row::linux_gcc(), library_package_with_deps(
+              R"("deps": { "x86_64-linux-gnu": "xim:glibc@>=2.38" },)"))
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              return mcpp::dist::deb::generate(library_options()) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member declines without failing the build program");
+              c.expect(r.count("mcpp:action=") == 0, "no package action is declared");
+              c.expect(mentions(r.errors, "x86_64-linux-gnu") && mentions(r.errors, "not an array"),
+                       "the error names the leg whose deps entry is malformed");
+          } },
+
+        { "deb: a staged bound the relation cannot carry warns and adds no entry",
+          with_library_stage(t::row::linux_gcc(), library_package_with_deps(
+              R"("deps": { "x86_64-linux-gnu": ["xim:glibc@^2.38"] },)"))
+              .pack("deb", "{root}/stage/mathkit-0.1.0"),
+          [] {
+              auto o = library_options();
+              o.depends.clear();
+              return mcpp::dist::deb::generate(o) ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member still succeeds");
+              c.expect(r.has_line("mcpp:warning=", {"xim:glibc@^2.38", "not a xim dependency expression"}),
+                       "the warning names the expression it could not read");
+              c.expect(!mentions(r.file("out/linux-package/deb/nfpm.yaml"), "libc6"),
+                       "no invalid relation such as `libc6 (>= ^2.38)` reaches the package description");
+          } },
+
         { "deb: package metadata of another schema is refused with both schemas named",
           with_library_stage(t::row::linux_gcc(), R"({"schema": 2, "name": "mathkit", "files": []})")
               .pack("deb", "{root}/stage/mathkit-0.1.0"),
