@@ -125,8 +125,8 @@ env:
   # `xim:curl@8.21.0` at a curl.se address that no longer exists, and `xim:msvc`
   # and `xim:wix` depend on it: the two Windows jobs failed with `HTTP 404`.
   # xlings 2026.12.18.1 reads the index with the fallback
-  # (openxlings/xim-pkgindex#2148). `.github/scripts/install-xlings.sh` installs
-  # it and the job names it in `MCPP_VENDORED_XLINGS`. Drop this once the engine
+  # (openxlings/xim-pkgindex#2148). `openxlings/setup-xlings` installs it
+  # and the job names its `path` output in `MCPP_VENDORED_XLINGS`. Drop this once the engine
   # ships an xlings that reads that index.
   MCPP_XLINGS_VERSION: 2026.12.18.1
   # AN ENGINE BUILT FROM SOURCE, WHEN A DISPATCH NAMES ONE.
@@ -2373,6 +2373,18 @@ jobs:
           restore-keys: |
             mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-
 
+      # THE xlings THE ENGINE IS GIVEN ON WINDOWS (see MCPP_XLINGS_VERSION). The
+      # action installs it and names the executable in `path`; it stays off PATH
+      # because the engine takes it through MCPP_VENDORED_XLINGS and nothing else
+      # in the job should start finding it.
+      - name: Install the xlings the engine is given
+        id: xlings
+        if: runner.os == 'Windows'
+        uses: openxlings/setup-xlings@v1
+        with:
+          version: ${{ env.MCPP_XLINGS_VERSION }}
+          add-to-path: false
+
       - name: Fetch the released mcpp
         run: |
           set -e
@@ -2407,8 +2419,7 @@ jobs:
           # The index the engine's own xlings reads cannot install `xim:curl@8.21.0`
           # on Windows (see MCPP_XLINGS_VERSION), which `msvc` and `wix` need.
           if [ "$RUNNER_OS" = Windows ]; then
-            XL=$(bash .github/scripts/install-xlings.sh "$MCPP_XLINGS_VERSION")
-            command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
+            XL="${{ steps.xlings.outputs.path }}"
           fi
           export MCPP_VENDORED_XLINGS="$XL"
           "$MCPP" self config --mirror GLOBAL
@@ -3211,6 +3222,18 @@ jobs:
           restore-keys: |
             mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-
 
+      # THE xlings THE ENGINE IS GIVEN ON WINDOWS (see MCPP_XLINGS_VERSION). The
+      # action installs it and names the executable in `path`; it stays off PATH
+      # because the engine takes it through MCPP_VENDORED_XLINGS and nothing else
+      # in the job should start finding it.
+      - name: Install the xlings the engine is given
+        id: xlings
+        if: runner.os == 'Windows'
+        uses: openxlings/setup-xlings@v1
+        with:
+          version: ${{ env.MCPP_XLINGS_VERSION }}
+          add-to-path: false
+
       - name: Fetch the released mcpp
         run: |
           set -e
@@ -3245,8 +3268,7 @@ jobs:
           # The index the engine's own xlings reads cannot install `xim:curl@8.21.0`
           # on Windows (see MCPP_XLINGS_VERSION), which `msvc` and `wix` need.
           if [ "$RUNNER_OS" = Windows ]; then
-            XL=$(bash .github/scripts/install-xlings.sh "$MCPP_XLINGS_VERSION")
-            command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
+            XL="${{ steps.xlings.outputs.path }}"
           fi
           export MCPP_VENDORED_XLINGS="$XL"
           "$MCPP" self config --mirror GLOBAL
