@@ -185,6 +185,16 @@ cmake_consumer() {
     "$MCPP" build 2>&1 | tee target/ci/build.log
     "$MCPP" run | tee target/ci/run.log
     grep -q '^cmake-consumer: greet says 42$' target/ci/run.log || fail "the program did not call the subproject's library"
+    if ! is_windows && ! is_macos; then
+        script=$(find target -path '*deps-cmake/greet/greet.cmake' | head -1)
+        [ -n "$script" ] || fail "no deps-cmake script was written"
+        grep -q 'CMAKE_CXX_COMPILER=.*/g++' "$script" ||
+            fail "deps-cmake did not name mcpp's GCC payload compiler"
+        grep -q 'greet-toolchain.cmake' "$script" ||
+            fail "deps-cmake did not pass a toolchain file for the GCC prefixes"
+        grep -rqs -- '--sysroot=' target --include='greet-toolchain.cmake' ||
+            fail "deps-cmake did not hand CMake mcpp's sysroot"
+    fi
     assert_not_rerun "$(stamp_of deps-cmake)"
     # The builds after an edit are planned as well.
     touch greet/greet.c
@@ -208,6 +218,26 @@ cmake_consumer() {
     [ -n "$(find "$(stamp_of deps-cmake)" -newer target/ci/before-added-file)" ] ||
         fail "a file added to the subproject did not re-run its installation"
     echo "ok: a file added to the subproject re-ran its installation"
+}
+
+# A CMake SUBPROJECT OVER A GRAPH-SUPPLIED libstdc++ (0.30.0): clang builds
+# the C++ library from gcc.libstdcxx, and the archive links into a program
+# compiled with the same graph library.
+cmake_graph_stdlib() {
+    cd "$ROOT/tests/cmake-graph-stdlib"
+    rm -rf target
+    mkdir -p target/ci
+    "$MCPP" build > target/ci/build.log 2>&1 || { cat target/ci/build.log; fail "the graph-libstdc++ CMake build failed"; }
+    "$MCPP" run | tee target/ci/run.log
+    grep -q '^cmake-graph-stdlib: greet says 42 (graph libstdc++)$' target/ci/run.log ||
+        fail "the program did not call the subproject's library"
+    grep -rqs -- '-stdlib=libstdc++' target --include='mcpp-contract-*.rsp' ||
+        fail "the CMake subproject does not link libstdc++"
+    grep -rqs -- '-nostdinc++' target --include='mcpp-contract-*.rsp' ||
+        fail "the CMake subproject does not close the payload's C++ headers"
+    grep -rqs 'set(CMAKE_CXX_COMPILER ".*xim-x-llvm.*/clang++")' target --include=CMakeCXXCompiler.cmake ||
+        fail "deps-cmake configured the subproject without mcpp's clang"
+    echo "ok: deps-cmake compiles a CMake subproject with clang over graph libstdc++"
 }
 
 # A BUILD FOR ANOTHER TARGET (0.21.0): the subproject is compiled with the
@@ -245,8 +275,7 @@ cmake_cross() {
 # AN INSTALLATION IS BUILT ONCE (0.18.0). deps-cmake keeps what a subproject
 # installed under a key that holds no path of the machine, and copies it into
 # the prefix of any later build with the same key. Only a toolset the engine
-# identifies is keyed; on Linux the default GCC row lets CMake find its own
-# compiler, so the criteria run under mcpp's clang there.
+# identifies is keyed; the LLVM lane here checks the clang toolset as well.
 cmake_cache() {
     # `${tc[@]+…}`: bash 3.2 (macOS) calls an empty array unbound under `set -u`.
     local tc=()
@@ -1028,6 +1057,7 @@ case "${1:-}" in
     cmake-consumer)      cmake_consumer ;;
     cmake-cache)         cmake_cache ;;
     cmake-cross)         cmake_cross ;;
+    cmake-graph-stdlib)  cmake_graph_stdlib ;;
     qt-consumer)         qt_consumer ;;
     qt-widgets-consumer) qt_widgets_consumer ;;
     qt-sdk-consumer)     qt_sdk_consumer ;;
@@ -1042,5 +1072,5 @@ case "${1:-}" in
     vcpkg-managed)       vcpkg_managed ;;
     vcpkg-msbuild-refused) vcpkg_msbuild_refused ;;
     vcpkg-make-port)     vcpkg_make_port ;;
-    *) echo "usage: $0 vcpkg-consumer|vcpkg-libcxx|archive-consumer|vcpkg-workspace|cmake-consumer|cmake-cache|cmake-cross|qt-consumer|qt-widgets-consumer|qt-sdk-consumer|qt-import-only|qml-consumer|qml-modules|qml-deploy|qml-import-only|qml-shaders|plugin-logic|tool-sources|vcpkg-crt|vcpkg-managed|vcpkg-msbuild-refused|vcpkg-make-port"; exit 2 ;;
+    *) echo "usage: $0 vcpkg-consumer|vcpkg-libcxx|archive-consumer|vcpkg-workspace|cmake-consumer|cmake-cache|cmake-cross|cmake-graph-stdlib|qt-consumer|qt-widgets-consumer|qt-sdk-consumer|qt-import-only|qml-consumer|qml-modules|qml-deploy|qml-import-only|qml-shaders|plugin-logic|tool-sources|vcpkg-crt|vcpkg-managed|vcpkg-msbuild-refused|vcpkg-make-port"; exit 2 ;;
 esac

@@ -14,15 +14,17 @@
 //              toolset loading stays in place, pointed at the instance mcpp
 //              resolved, so MSBuild is present and every kind of project
 //              builds.
-//   chain      Any other toolset -- a managed MSVC toolset, and the clang
-//              toolsets of the other rows -- is named: absolute tool paths, the
-//              environment they run with, and the directories that go first
-//              on PATH. On the MSVC ABI without an instance no MSBuild exists.
+//   chain      Any other toolset -- a managed MSVC toolset, the clang toolsets
+//              of the other rows, and the Linux GCC row when the system accepts
+//              mcpp's sysroot/binutils prefixes (`resolve_named`) -- is named:
+//              absolute tool paths, the environment they run with, and the
+//              directories that go first on PATH. On the MSVC ABI without an
+//              instance no MSBuild exists.
 //   detected   Nothing is named, and the foreign system finds its own
 //              toolset. `source::detected` asks for it (kept by
-//              `src/compat/detected_toolset.cppm` until 2027-03-28); `resolved`
-//              answers it on the Linux GCC row, whose payload driver is not a
-//              complete handover (see `resolve`).
+//              `src/compat/detected_toolset.cppm` until 2027-03-28); `resolve`
+//              answers it on the Linux GCC row, whose driver alone is not a
+//              complete handover (see `resolve` and `resolve_named`).
 //
 // NONE OF THIS NAMES A FOREIGN SYSTEM. vcpkg's triplet and CMake's generator
 // are written by the plugins that drive them (`mcpp.deps.vcpkg`,
@@ -75,6 +77,15 @@ struct resolved_tools {
     std::string identity;           // toolset_identity(): "msvc 14.44.35207; sdk 10.0.26100.0", "clang 22.1.8"
     std::string crt;                // msvc_crt_linkage(): "static", "dynamic", or empty off the MSVC ABI
     bool        msvc_abi = false;
+    // `chain`: the prefixes mcpp passes to its own compiler when the driver
+    // alone would search the host instead (GCC payload rows). Both are empty
+    // when the payload needs none.
+    std::string sysroot;            // toolchain_sysroot(): `--sysroot=...`
+    std::string binutils_dir;       // toolchain_binutils_dir(): `-B...`
+    // `chain`: the C++ standard library the program compiles against, and the
+    // root of the graph package that supplies it when it is not the payload's.
+    std::string cxx_stdlib;         // cxx_stdlib(): "libstdc++", "libc++", "msvc-stl"
+    std::string cxx_abi_root;       // cxx_abi_root(): graph provider's root, or empty
     // Why `resolved` answered `detected`: empty unless the resolved toolset
     // cannot be handed over by its tools alone.
     std::string reason;
@@ -174,6 +185,14 @@ inline std::expected<resolved_tools, std::string> chain(const choice& c, resolve
             "states the tools from mcpp 2026.9.28.3 onward.",
             c.cc == compiler::abi_native ? "ABI-native" : "row", std::string(mcpp::target())));
     if (r.cc.empty()) r.cc = r.cxx;
+    if (const char* sysroot = mcpp::toolchain_sysroot(); sysroot && *sysroot)
+        r.sysroot = forward(sysroot);
+    if (const char* binutils = mcpp::toolchain_binutils_dir(); binutils && *binutils)
+        r.binutils_dir = forward(binutils);
+    if (const char* stdlib = mcpp::cxx_stdlib(); stdlib && *stdlib)
+        r.cxx_stdlib = stdlib;
+    if (const char* abi_root = mcpp::cxx_abi_root(); abi_root && *abi_root)
+        r.cxx_abi_root = forward(abi_root);
     if (r.msvc_abi) {
         // The environment WITHOUT its PATH. The engine's PATH is the cl.exe
         // directory followed by the whole PATH of the process that ran mcpp --
@@ -244,16 +263,35 @@ inline std::expected<resolved_tools, std::string> resolve(const choice& c = {}) 
 
 // The tools named even where an instance exists: a plugin whose foreign
 // system is driven without the instance's own loading (CMake's Ninja
-// generator) asks for this. `detected` is answered as by `resolve`.
+// generator) asks for this. `detected` is answered as by `resolve`. Unlike
+// `resolve`, the Linux GCC row is named here as a `chain` carrying `sysroot`
+// and `binutils_dir`, for a foreign system that passes both to its compiler.
 inline std::expected<resolved_tools, std::string> resolve_named(const choice& c = {}) {
     auto r = resolve(c);
-    if (!r || r->how != mechanism::instance) return r;
-    resolved_tools base;
-    base.identity        = r->identity;
-    base.crt             = r->crt;
-    base.msvc_abi        = r->msvc_abi;
-    base.toolset_version = r->toolset_version;
-    return detail::chain(c, base);
+    if (!r) return r;
+    if (r->how == mechanism::instance) {
+        resolved_tools base;
+        base.identity        = r->identity;
+        base.crt             = r->crt;
+        base.msvc_abi        = r->msvc_abi;
+        base.toolset_version = r->toolset_version;
+        return detail::chain(c, base);
+    }
+    // THE LINUX GCC ROW IS COMPLETE FOR A SYSTEM THAT RECEIVES MCPP'S PREFIXES.
+    // `resolve` keeps detection for vcpkg, whose compiler probe cannot be
+    // handed the sysroot and binutils words; a system that accepts them (CMake
+    // through names and flags) gets the payload's tools as a `chain`, with
+    // `sysroot` and `binutils_dir` above. `detected` stays detected.
+    if (r->how == mechanism::detected && c.toolset == source::resolved
+        && !r->msvc_abi && std::string_view(mcpp::compiler()) == "gcc") {
+        resolved_tools base;
+        base.identity        = r->identity;
+        base.crt             = r->crt;
+        base.msvc_abi        = r->msvc_abi;
+        base.toolset_version = r->toolset_version;
+        return detail::chain(c, base);
+    }
+    return r;
 }
 
 // A one-line account of a resolution, for a plugin's own diagnostics and for

@@ -52,6 +52,14 @@ t::context with_subproject(t::context c) {
         .file("pkg/greet/CMakeLists.txt", "project(greet C)\n");
 }
 
+// The Linux row with a graph-supplied libstdc++ under clang: the payload's
+// C++ library is replaced by the graph package at MCPP_CXX_ABI_ROOT.
+t::context with_graph_libstdcxx(t::context c) {
+    return c.set("MCPP_CXX_STDLIB", "libstdc++")
+        .set("MCPP_CXX_ABI_ROOT", "{root}/libstdcxx")
+        .file("libstdcxx/lib/libstdc++.so");
+}
+
 // Output directories of other build systems inside a tree `at`: an MSBuild
 // intermediate directory, a CMake build directory, a tagged cache directory and
 // one whose tag lacks the signature. `x64/` itself is a directory of sources.
@@ -743,6 +751,28 @@ int main(int argc, char** argv) {
           } },
 
         // ── deps-cmake ──────────────────────────────────────────────────────
+        { "toolset: resolve_named hands over the Linux GCC row with its prefixes",
+          t::row::linux_gcc(),
+          [] {
+              const auto r = ts::resolve_named();
+              const auto d = ts::resolve();
+              std::printf("named=%s ar=%s sysroot=%s binutils=%s\n",
+                          r ? std::string(ts::name(r->how)).c_str() : "error",
+                          r ? r->ar.c_str() : "",
+                          r ? r->sysroot.c_str() : "",
+                          r ? r->binutils_dir.c_str() : "");
+              std::printf("resolved=%s reason=%s\n",
+                          d ? std::string(ts::name(d->how)).c_str() : "error",
+                          d ? d->reason.c_str() : "");
+              return 0;
+          },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.has_line("named=chain", {"gcc-ar", "glibc", "binutils"}),
+                       "the named handover is a chain with the resolved archiver, sysroot and binutils");
+              c.expect(r.has_line("resolved=detected", {"GCC payload"}),
+                       "resolve keeps detection for vcpkg and states why");
+          } },
+
         { "cmake: immutable generator selections have distinct cache identities",
           t::row::linux_gcc(),
           [] {
@@ -921,12 +951,92 @@ int main(int argc, char** argv) {
                        "the subproject's files are listed relative to it");
           } },
 
-        { "cmake: a toolset CMake finds itself is not keyed",
+        { "cmake: the Linux GCC row is named with mcpp's sysroot and binutils",
           with_subproject(t::row::linux_gcc()),
           [] { return cmake_use(); },
           [](const t::result& r, t::checker& c) {
-              c.expect(r.file("out/deps-cmake/greet/greet.cmake").find("AN INSTALLATION IS BUILT ONCE")
-                       == std::string::npos, "the GCC row, where CMake finds its own compiler, is not keyed");
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto script = r.file("out/deps-cmake/greet/greet.cmake");
+              const auto tc = r.file("out/deps-cmake/greet/greet-toolchain.cmake");
+              c.expect(script.find("[==[Ninja]==]") != std::string::npos, "the Ninja generator is used");
+              c.expect(script.find("-DCMAKE_C_COMPILER=") != std::string::npos
+                       && script.find("gcc/bin/gcc") != std::string::npos, "mcpp's cc is named");
+              c.expect(script.find("-DCMAKE_CXX_COMPILER=") != std::string::npos
+                       && script.find("gcc/bin/g++") != std::string::npos, "mcpp's cxx is named");
+              c.expect(script.find("-DCMAKE_AR=") != std::string::npos
+                       && script.find("gcc/bin/gcc-ar") != std::string::npos, "mcpp's archiver is named");
+              c.expect(script.find("-DCMAKE_TOOLCHAIN_FILE=") != std::string::npos
+                       && script.find("greet-toolchain.cmake") != std::string::npos,
+                       "the sysroot and binutils flags reach CMake through a toolchain file");
+              c.expect(tc.find("--sysroot=") != std::string::npos && tc.find("/glibc") != std::string::npos,
+                       "the toolchain file carries mcpp's sysroot");
+              c.expect(tc.find("-B") != std::string::npos && tc.find("/binutils") != std::string::npos,
+                       "the toolchain file carries mcpp's binutils directory");
+              c.expect(r.line("mcpp:action=", {"deps-cmake:greet"}).find("greet-toolchain.cmake")
+                           != std::string::npos,
+                       "the generated toolchain file is an action input");
+              c.expect(script.find("AN INSTALLATION IS BUILT ONCE") != std::string::npos,
+                       "the named GCC toolset is keyed");
+          } },
+
+        { "cmake: a GCC payload without a sysroot prefix uses the engine's contract",
+          with_subproject(t::row::linux_gcc().set("MCPP_TOOLCHAIN_SYSROOT", "")),
+          [] { return cmake_use(); },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto script = r.file("out/deps-cmake/greet/greet.cmake");
+              const auto contract = r.file("out/deps-cmake/greet/greet-contract.cmake");
+              c.expect(script.find("-DCMAKE_TOOLCHAIN_FILE=") != std::string::npos
+                       && script.find("greet-contract.cmake") != std::string::npos,
+                       "payload-first GCC flags arrive through the engine's contract");
+              c.expect(script.find("greet-toolchain.cmake") == std::string::npos,
+                       "no partial prefix toolchain file is written");
+              c.expect(contract.find("add_compile_options") != std::string::npos
+                       && contract.find("add_link_options") != std::string::npos,
+                       "the contract toolchain carries the engine's flags");
+              c.expect(r.line("mcpp:action=", {"deps-cmake:greet"}).find("MCPP_CONTRACT=${mcpp.contract}")
+                           != std::string::npos,
+                       "the contract path is passed to the action");
+              c.expect(script.find("AN INSTALLATION IS BUILT ONCE") == std::string::npos,
+                       "a contract build is not keyed");
+          } },
+
+        { "cmake: toolset = detected keeps CMake's own compiler and no key",
+          with_subproject(t::row::linux_gcc()),
+          [] {
+              mcpp::deps::cmake::options o;
+              o.toolset = {.toolset = ts::source::detected};
+              return cmake_use(o);
+          },
+          [](const t::result& r, t::checker& c) {
+              const auto script = r.file("out/deps-cmake/greet/greet.cmake");
+              c.expect(script.find("gcc/bin/g++") == std::string::npos, "the row's compiler is not named");
+              c.expect(script.find("[==[Ninja]==]") == std::string::npos, "no generator is imposed");
+              c.expect(script.find("AN INSTALLATION IS BUILT ONCE") == std::string::npos,
+                       "a toolset CMake finds itself is not keyed");
+          } },
+
+        { "cmake: a graph-supplied libstdc++ takes the engine's contract runtime",
+          with_subproject(with_graph_libstdcxx(t::row::linux_libcxx())),
+          [] { return cmake_use(); },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.exit_code == 0, "the member succeeds");
+              const auto script = r.file("out/deps-cmake/greet/greet.cmake");
+              const auto contract = r.file("out/deps-cmake/greet/greet-contract.cmake");
+              c.expect(script.find("-DCMAKE_TOOLCHAIN_FILE=") != std::string::npos
+                       && script.find("greet-contract.cmake") != std::string::npos,
+                       "the graph libstdc++ build reads the engine's contract");
+              c.expect(r.line("mcpp:action=", {"deps-cmake:greet"}).find("MCPP_CONTRACT=${mcpp.contract}")
+                           != std::string::npos,
+                       "the contract path is passed to the action");
+              c.expect(contract.find("_mcpp_graph_abi_root") != std::string::npos
+                       && contract.find("libstdcxx") != std::string::npos,
+                       "the contract toolchain receives the graph C++ ABI root");
+              c.expect(contract.find("_mcpp_graph_lib_dirs") != std::string::npos
+                       && contract.find("libstdcxx/lib") != std::string::npos,
+                       "the graph runtime library directory reaches the link");
+              c.expect(script.find("AN INSTALLATION IS BUILT ONCE") == std::string::npos,
+                       "a contract build is not keyed");
           } },
 
         { "cmake: cache off writes the uncached script",
