@@ -306,7 +306,7 @@ implies = ["plugins-core", "tools-steps"]
 
 # `dist-deb` AND `dist-rpm` (0.23.0) SHARE ONE UNIT AND ONE TOOL. Both install
 # a program's staged closure under `/opt/<name>` with a launcher, a desktop
-# entry and an icon, and from 0.30.0 install a library's staged tree in the
+# entry and an icon, and from 0.31.0 install a library's staged tree in the
 # distribution's library directory layout instead; nfpm writes either format
 # from one description, so the layout lives in `dist/linux-package.cppm` behind
 # a feature of its own that both imply.
