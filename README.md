@@ -82,8 +82,8 @@ runs comes from is in [docs/02](docs/02-tool-sources.md).
 | `tools-island` | Generates the `extern "C"` boundary and the C++ module of a code island. | [docs](docs/21-tools-island.md) |
 | `tools-steps` | Describes an action whose work is more than one command as portable operations a backend runs; implied by `dist-apk` and `dist-apple`. | [docs](docs/22-tools-steps.md) |
 | `dist-appimage` | Turns the tree `mcpp pack` stages into an AppImage (Linux). | [docs](docs/30-dist.md#dist-appimage) |
-| `dist-deb` | Installs the staged tree under `/opt/<name>` with a launcher, a desktop entry and an icon, as a Debian package (Linux targets). | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
-| `dist-rpm` | The same installation as an RPM package (Linux targets). | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
+| `dist-deb` | A Debian package (Linux targets): a program under `/opt/<name>` with a launcher, desktop entry and icon, or a library in Debian's library directories (`/usr/lib/<multiarch>/`, `/usr/include/`). | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
+| `dist-rpm` | The same program and library packaging as RPM (Linux targets), with libraries in `/usr/lib64/` or `/usr/lib/`. | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-wix` | Builds an MSI of the staged tree, and a Burn bundle chaining it (Windows). | [docs](docs/30-dist.md#dist-wix) |
 | `dist-apple` | Lays out a macOS or iOS application bundle, signs it and writes a disk image. | [docs](docs/31-dist-apple.md) |
 | `dist-web` | Copies a `wasm32-emscripten` program and its files into a web directory with an `index.html`. | [docs](docs/30-dist.md#dist-web) |

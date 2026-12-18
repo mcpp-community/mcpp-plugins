@@ -46,7 +46,7 @@ export namespace mcpp::plugins {
 //
 // One package, one version: the number lives in mcpp.toml, and the CI step
 // `the collection states its own version` compares the two.
-inline constexpr std::string_view version = "0.30.1";
+inline constexpr std::string_view version = "0.31.0";
 
 } // namespace mcpp::plugins
 
@@ -562,7 +562,8 @@ struct info {
     std::string              version;
     std::string              platform;   // `<package>@<version>`; empty: none
     std::string              linkage;    // static | shared | declared
-    std::string              mode;       // system | vendored | self-contained | static
+    std::string              mode;       // system | vendored | self-contained | static | library
+    std::string              kind;       // program | library
     std::vector<std::string> legs;       // canonical triples
     std::vector<std::string> systems;    // `<os>-<arch>` of the loaders under libexec/
     std::vector<std::string> runner;     // the platform's runner argv; empty: native
@@ -570,6 +571,9 @@ struct info {
     // order: architecture, then the entry's path in the tree.
     std::vector<std::pair<std::string, std::string>> entry;
     std::string              program;    // the program's path (one native leg)
+    // Runtime lower bounds each leg states, as the index entry's `deps`
+    // spells them (`xim:glibc@>=2.38`, `xim:gcc-runtime@>=16`).
+    std::map<std::string, std::vector<std::string>> deps;
     std::vector<file>        files;
     std::string              root;       // the tree the document was read from
 };
@@ -609,6 +613,7 @@ inline std::expected<info, std::string> read(std::string_view stage_dir) {
     p.platform = json::string_of(doc.get("platform"));
     p.linkage  = json::string_of(doc.get("linkage"));
     p.mode     = json::string_of(doc.get("mode"));
+    p.kind     = json::string_of(doc.get("kind"));
     p.legs     = detail::strings_of(doc.get("legs"));
     p.systems  = detail::strings_of(doc.get("systems"));
     if (const json::value* launch = doc.get("launch"); launch && launch->type == json::value::kind::object) {
@@ -617,6 +622,21 @@ inline std::expected<info, std::string> read(std::string_view stage_dir) {
         if (const json::value* e = launch->get("entry"); e && e->type == json::value::kind::object)
             for (auto const& m : e->members)
                 if (m.second.type == json::value::kind::string) p.entry.emplace_back(m.first, m.second.text);
+    }
+    if (const json::value* deps = doc.get("deps")) {
+        if (deps->type != json::value::kind::object)
+            return std::unexpected(std::format("{} has a deps field that is not an object", path));
+        for (auto const& m : deps->members) {
+            if (m.second.type != json::value::kind::array)
+                return std::unexpected(std::format("{} states a deps entry for '{}' that is not an array", path, m.first));
+            std::vector<std::string> list;
+            for (auto const& item : m.second.items) {
+                if (item.type != json::value::kind::string)
+                    return std::unexpected(std::format("{} states a deps entry for '{}' that holds a non-string", path, m.first));
+                list.push_back(item.text);
+            }
+            p.deps[m.first] = std::move(list);
+        }
     }
     const json::value* files = doc.get("files");
     if (!files || files->type != json::value::kind::array)

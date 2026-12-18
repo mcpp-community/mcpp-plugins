@@ -101,7 +101,13 @@ env:
   # 2026.12.13.1 IS WHAT 0.29.0'S PLATFORM PLUGIN NEEDS: it builds on mcpplibs.os
   # over openkal 0.27, whose build program reads the build through `import mcpp;`
   # and states that engine as its floor.
-  MCPP_VERSION: 2026.12.13.1
+  #
+  # 2026.12.18.1 IS WHAT 0.31.0'S LIBRARY PACKAGES NEED (mcpp#1097): `mcpp pack
+  # --pkg-format` hands a library's staged tree to a format a package provides,
+  # as it already does for a program. The package floor stays 2026.10.30.1,
+  # because program packages keep working on it; the library lane is the one
+  # that needs this release.
+  MCPP_VERSION: 2026.12.18.1
   # THE RELEASE EVERY JOB FETCHES, WHICH IS NOT ALWAYS THE ONE UNDER TEST.
   #
   # `MCPP_VERSION` states the engine this collection's lanes need -- the package
@@ -112,7 +118,17 @@ env:
   #
   # It moves to `MCPP_VERSION` once that release exists, so the ordinary path
   # runs the engine this collection states.
-  MCPP_BOOTSTRAP: 2026.12.13.1
+  MCPP_BOOTSTRAP: 2026.12.18.1
+  # THE xlings A WINDOWS JOB GIVES THE ENGINE, NEWER THAN THE ONE IT SHIPS.
+  #
+  # mcpp 2026.12.18.1 ships xlings 2026.12.5.3, whose index asks for
+  # `xim:curl@8.21.0` at a curl.se address that no longer exists, and `xim:msvc`
+  # and `xim:wix` depend on it: the two Windows jobs failed with `HTTP 404`.
+  # xlings 2026.12.18.1 reads the index with the fallback
+  # (openxlings/xim-pkgindex#2148). `openxlings/setup-xlings` installs it
+  # and the job names its `path` output in `MCPP_VENDORED_XLINGS`. Drop this once the engine
+  # ships an xlings that reads that index.
+  MCPP_XLINGS_VERSION: 2026.12.18.1
   # AN ENGINE BUILT FROM SOURCE, WHEN A DISPATCH NAMES ONE.
   #
   # Empty on every push and pull request, so the steps run the release above,
@@ -1489,6 +1505,101 @@ jobs:
           [ "$before" = "$(sha256sum "$deb" "$rpm")" ] || { echo "FAIL: repacking changed the packages"; exit 1; }
           echo "ok: deb and rpm"
 
+      # A LIBRARY PACKAGE USES THE DISTRIBUTION'S OWN LIBRARY DIRECTORIES, NOT
+      # `/opt/<name>`. The staged tree's `mcpp-package.json` says it is a
+      # library, so the member places the library, pkg-config, CPS, headers and
+      # module interface in `/usr/lib/<multiarch>/` and `/usr/include/` for a
+      # deb, and `/usr/lib64/` and `/usr/include/` for an rpm, with no launcher,
+      # desktop entry or package metadata. The runtime lower bounds the staged
+      # metadata states (glibc and gcc-runtime) are translated to each format's
+      # dependency names. A project's deb is installed and a C consumer is built
+      # against it; its rpm is installed into a throwaway rpm root and removed;
+      # both formats are checked for reproducible bytes. Needs the engine that
+      # hands a library's staged tree to a provided format (2026.12.18.1,
+      # mcpp#1097), which `MCPP_VERSION` names.
+      - name: dist-deb and dist-rpm package a shared library in the distribution library layout, reproducibly
+        working-directory: tests/library-package-consumer
+        run: |
+          "$MCPP" build
+          if find target -name '*.deb' -o -name '*.rpm' | grep -q .; then
+            echo "FAIL: a plain build produced a package"; exit 1
+          fi
+
+          "$MCPP" pack --pkg-format deb
+          "$MCPP" pack --pkg-format rpm
+          deb=$(find target -name 'mathkit_0.1.0_*.deb' | head -1)
+          rpm=$(find target -name 'mathkit-0.1.0-1.*.rpm' | head -1)
+          test -n "$deb" && test -n "$rpm" || { echo "FAIL: no library package was produced"; exit 1; }
+
+          dpkg-deb --field "$deb" Package Version Maintainer Depends | tee fields.log
+          grep -q '^Maintainer: mcpp-community <' fields.log && grep -q '^Depends: bash' fields.log \
+            && grep -Eq '^Depends:.*libc6 \(>= [0-9]' fields.log \
+            && grep -Eq '^Depends:.*libstdc\+\+6' fields.log \
+            && ! grep -q 'libstdc++6 (>=' fields.log \
+            || { echo "FAIL: the library deb's control fields or runtime dependencies"; cat fields.log; exit 1; }
+          rpm_requires=$(rpm -qp --requires "$rpm")
+          grep -qx bash <<<"$rpm_requires" \
+            && grep -Eq '^glibc >= [0-9]' <<<"$rpm_requires" \
+            && grep -Fxq 'libstdc++' <<<"$rpm_requires" \
+            && ! grep -Eq '^libstdc\+\+ >= ' <<<"$rpm_requires" \
+            || { echo "FAIL: the library rpm's runtime dependencies"; echo "$rpm_requires"; exit 1; }
+
+          dpkg-deb --contents "$deb" | awk '{print $6}' | sed 's|^\./|/|' | grep -v '/$' | sort > deb-files.txt
+          rpm -qlp "$rpm" | sort > rpm-files.txt
+          for f in /usr/lib/x86_64-linux-gnu/libmathkit.so /usr/lib/x86_64-linux-gnu/libmathkit.so.1 \
+                   /usr/lib/x86_64-linux-gnu/pkgconfig/mathkit.pc \
+                   /usr/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps \
+                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm \
+                   /usr/share/doc/mathkit/README.md /usr/share/doc/mathkit/copyright; do
+            grep -qx "$f" deb-files.txt || { echo "FAIL: $f is not in the library deb"; cat deb-files.txt; exit 1; }
+          done
+          for f in /usr/lib64/libmathkit.so /usr/lib64/libmathkit.so.1 \
+                   /usr/lib64/pkgconfig/mathkit.pc /usr/lib64/cps/mathkit/mathkit.cps \
+                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm \
+                   /usr/share/doc/mathkit/README.md /usr/share/licenses/mathkit/LICENSE; do
+            grep -qx "$f" rpm-files.txt || { echo "FAIL: $f is not in the library rpm"; cat rpm-files.txt; exit 1; }
+          done
+          if grep -qE '/usr/bin/|\.desktop|mcpp\.toml|mcpp-package\.json|/opt/' deb-files.txt rpm-files.txt; then
+            echo "FAIL: a library package carries a launcher, desktop entry or mcpp metadata"; cat deb-files.txt rpm-files.txt; exit 1
+          fi
+
+          # The SONAME symlink is installed and the header + shared library link a C consumer.
+          sudo dpkg -i "$deb"
+          test -L /usr/lib/x86_64-linux-gnu/libmathkit.so.1 || { echo "FAIL: the SONAME symlink is not in the package"; exit 1; }
+          [ "$(readlink /usr/lib/x86_64-linux-gnu/libmathkit.so.1)" = libmathkit.so ] \
+            || { echo "FAIL: the SONAME symlink target"; exit 1; }
+          printf '#include <stdio.h>\n#include <mathkit.h>\nint main(void){printf("%%d\\n", mathkit_c_add(20,22));return 0;}\n' > /tmp/mathkit-use.c
+          cc /tmp/mathkit-use.c -lmathkit -o /tmp/mathkit-use
+          [ "$(/tmp/mathkit-use)" = 42 ] || { echo "FAIL: the installed library did not link and run"; exit 1; }
+          cc /tmp/mathkit-use.c $(pkg-config --cflags --libs mathkit) -o /tmp/mathkit-use-pc
+          [ "$(/tmp/mathkit-use-pc)" = 42 ] || { echo "FAIL: the pkg-config file did not resolve the installed library"; exit 1; }
+          sudo dpkg -r mathkit
+
+          # The rpm installs and removes in a throwaway root, with its SONAME
+          # symlink, headers and license in place.
+          rpm_root=$(mktemp -d)
+          sudo rpm --root "$rpm_root" --initdb
+          sudo rpm --root "$rpm_root" --nodeps --noscripts --ignorearch --ignoreos -i "$rpm"
+          test -f "$rpm_root/usr/lib64/libmathkit.so" \
+            && test -L "$rpm_root/usr/lib64/libmathkit.so.1" \
+            && [ "$(readlink "$rpm_root/usr/lib64/libmathkit.so.1")" = libmathkit.so ] \
+            && test -f "$rpm_root/usr/lib64/pkgconfig/mathkit.pc" \
+            && test -f "$rpm_root/usr/include/mathkit/mathkit.cppm" \
+            && test -f "$rpm_root/usr/share/licenses/mathkit/LICENSE" \
+            || { echo "FAIL: the library rpm did not install its files"; find "$rpm_root" -type f -o -type l; exit 1; }
+          sudo rpm --root "$rpm_root" --nodeps --noscripts -e mathkit
+          test ! -e "$rpm_root/usr/lib64/libmathkit.so.1" \
+            || { echo "FAIL: the library rpm did not remove its files"; exit 1; }
+          sudo rm -rf "$rpm_root"
+
+          # Re-staging an unchanged library gives the same bytes.
+          before=$(sha256sum "$deb" "$rpm")
+          touch src/impl.cpp
+          "$MCPP" pack --pkg-format deb > /dev/null
+          "$MCPP" pack --pkg-format rpm > /dev/null
+          [ "$before" = "$(sha256sum "$deb" "$rpm")" ] || { echo "FAIL: repacking changed the library packages"; exit 1; }
+          echo "ok: library deb and rpm"
+
       - name: dist-apple's iOS row, checked at the plan level
         working-directory: tests/ios-app-consumer
         run: MCPP="$MCPP" ./check-ios-plan.sh
@@ -2262,6 +2373,18 @@ jobs:
           restore-keys: |
             mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-
 
+      # THE xlings THE ENGINE IS GIVEN ON WINDOWS (see MCPP_XLINGS_VERSION). The
+      # action installs it and names the executable in `path`; it stays off PATH
+      # because the engine takes it through MCPP_VENDORED_XLINGS and nothing else
+      # in the job should start finding it.
+      - name: Install the xlings the engine is given
+        id: xlings
+        if: runner.os == 'Windows'
+        uses: openxlings/setup-xlings@v1
+        with:
+          version: ${{ env.MCPP_XLINGS_VERSION }}
+          add-to-path: false
+
       - name: Fetch the released mcpp
         run: |
           set -e
@@ -2293,6 +2416,11 @@ jobs:
           [ -f "$XL" ] || XL="$XL.exe"
           test -f "$XL" || { echo "no vendored xlings at $XL"; exit 1; }
           command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
+          # The index the engine's own xlings reads cannot install `xim:curl@8.21.0`
+          # on Windows (see MCPP_XLINGS_VERSION), which `msvc` and `wix` need.
+          if [ "$RUNNER_OS" = Windows ]; then
+            XL="${{ steps.xlings.outputs.path }}"
+          fi
           export MCPP_VENDORED_XLINGS="$XL"
           "$MCPP" self config --mirror GLOBAL
           echo "MCPP=$MCPP" >> "$GITHUB_ENV"
@@ -3094,6 +3222,18 @@ jobs:
           restore-keys: |
             mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-
 
+      # THE xlings THE ENGINE IS GIVEN ON WINDOWS (see MCPP_XLINGS_VERSION). The
+      # action installs it and names the executable in `path`; it stays off PATH
+      # because the engine takes it through MCPP_VENDORED_XLINGS and nothing else
+      # in the job should start finding it.
+      - name: Install the xlings the engine is given
+        id: xlings
+        if: runner.os == 'Windows'
+        uses: openxlings/setup-xlings@v1
+        with:
+          version: ${{ env.MCPP_XLINGS_VERSION }}
+          add-to-path: false
+
       - name: Fetch the released mcpp
         run: |
           set -e
@@ -3125,6 +3265,11 @@ jobs:
           [ -f "$XL" ] || XL="$XL.exe"
           test -f "$XL" || { echo "no vendored xlings at $XL"; exit 1; }
           command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
+          # The index the engine's own xlings reads cannot install `xim:curl@8.21.0`
+          # on Windows (see MCPP_XLINGS_VERSION), which `msvc` and `wix` need.
+          if [ "$RUNNER_OS" = Windows ]; then
+            XL="${{ steps.xlings.outputs.path }}"
+          fi
           export MCPP_VENDORED_XLINGS="$XL"
           "$MCPP" self config --mirror GLOBAL
           echo "MCPP=$MCPP" >> "$GITHUB_ENV"

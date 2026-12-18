@@ -79,8 +79,8 @@ int main() {
 | `tools-island` | 生成代码孤岛的 `extern "C"` 边界与 C++ 模块。 | [docs](docs/21-tools-island.md) |
 | `tools-steps` | 把工作不止一条命令的 action 描述为后端运行的可移植操作;被 `dist-apk` 与 `dist-apple` 隐含。 | [docs](docs/22-tools-steps.md) |
 | `dist-appimage` | 把 `mcpp pack` 暂存的树做成 AppImage(Linux)。 | [docs](docs/30-dist.md#dist-appimage) |
-| `dist-deb` | 把暂存树安装在 `/opt/<name>` 下,带启动器、桌面入口与图标,产出 Debian 包(Linux 目标)。 | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
-| `dist-rpm` | 同样的安装形态,产出 RPM 包(Linux 目标)。 | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
+| `dist-deb` | 产出 Debian 包(Linux 目标):程序安装在 `/opt/<name>` 下并带启动器、桌面入口与图标;库按 Debian 库目录(`/usr/lib/<multiarch>/`、`/usr/include/`)安装。 | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
+| `dist-rpm` | 同样的程序与库打包形态,产出 RPM 包(Linux 目标);库安装在 `/usr/lib64/` 或 `/usr/lib/`。 | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-wix` | 用暂存树构建 MSI,以及串联它的 Burn bundle(Windows)。 | [docs](docs/30-dist.md#dist-wix) |
 | `dist-apple` | 布置 macOS 或 iOS 应用 bundle,签名并写成磁盘映像。 | [docs](docs/31-dist-apple.md) |
 | `dist-web` | 把 `wasm32-emscripten` 程序及其文件复制进带 `index.html` 的 web 目录。 | [docs](docs/30-dist.md#dist-web) |

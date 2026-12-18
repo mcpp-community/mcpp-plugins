@@ -1,0 +1,27 @@
+# Fixture: a shared library that ships as a deb and as an rpm.
+#
+# The same package and build program as `tests/linux-package-consumer`, but a
+# `shared` target: `mcpp pack --pkg-format deb` and `--pkg-format rpm` detect
+# the library from the staged metadata and install it by the distribution's
+# library layout instead of under `/opt/<name>`.
+[package]
+name        = "mathkit"
+version     = "0.1.0"
+description = "Fixture: packages a shared library as a deb and an rpm"
+license     = "Apache-2.0"
+authors     = ["mcpp-community <mcpp-community@users.noreply.github.com>"]
+
+[language]
+standard   = "c++23"
+modules    = true
+import_std = true
+
+[build]
+include_dirs = ["include"]
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["dist-deb", "dist-rpm"], host-module = true }
+
+[targets.mathkit]
+kind   = "shared"
+soname = "libmathkit.so.1"
