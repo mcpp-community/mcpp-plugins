@@ -102,11 +102,12 @@ env:
   # over openkal 0.27, whose build program reads the build through `import mcpp;`
   # and states that engine as its floor.
   #
-  # 0.30.0'S LIBRARY PACKAGES NEED THE ENGINE THAT HANDS A LIBRARY'S STAGED
-  # TREE TO A PROVIDED FORMAT. The package floor stays 2026.10.30.1, because
-  # program packages keep working on it; the library lane runs on the release
-  # that adds the dispatch, built from `MCPP_SOURCE_REF` until that release exists.
-  MCPP_VERSION: 2026.12.13.1
+  # 2026.12.18.1 IS WHAT 0.31.0'S LIBRARY PACKAGES NEED (mcpp#1097): `mcpp pack
+  # --pkg-format` hands a library's staged tree to a format a package provides,
+  # as it already does for a program. The package floor stays 2026.10.30.1,
+  # because program packages keep working on it; the library lane is the one
+  # that needs this release.
+  MCPP_VERSION: 2026.12.18.1
   # THE RELEASE EVERY JOB FETCHES, WHICH IS NOT ALWAYS THE ONE UNDER TEST.
   #
   # `MCPP_VERSION` states the engine this collection's lanes need -- the package
@@ -117,7 +118,7 @@ env:
   #
   # It moves to `MCPP_VERSION` once that release exists, so the ordinary path
   # runs the engine this collection states.
-  MCPP_BOOTSTRAP: 2026.12.13.1
+  MCPP_BOOTSTRAP: 2026.12.18.1
   # AN ENGINE BUILT FROM SOURCE, WHEN A DISPATCH NAMES ONE.
   #
   # Empty on every push and pull request, so the steps run the release above,
@@ -1504,35 +1505,18 @@ jobs:
       # dependency names. A project's deb is installed and a C consumer is built
       # against it; its rpm is installed into a throwaway rpm root and removed;
       # both formats are checked for reproducible bytes. Needs the engine that
-      # hands a library's staged tree to a provided format (`MCPP_SOURCE_REF`
-      # while that release is pending; raise MCPP_VERSION once it is released).
+      # hands a library's staged tree to a provided format (2026.12.18.1,
+      # mcpp#1097), which `MCPP_VERSION` names.
       - name: dist-deb and dist-rpm package a shared library in the distribution library layout, reproducibly
         working-directory: tests/library-package-consumer
         run: |
-          if [ -z "${MCPP_SOURCE_REF:-}" ] && [ "${MCPP_VERSION}" = "2026.12.13.1" ]; then
-            echo "::error::the library-package lane needs the engine that dispatches a library's staged tree (mcpp#1097); it is not in ${MCPP_VERSION}. Set MCPP_SOURCE_REF while the release is pending, and raise MCPP_VERSION once it is released."
-            exit 1
-          fi
           "$MCPP" build
           if find target -name '*.deb' -o -name '*.rpm' | grep -q .; then
             echo "FAIL: a plain build produced a package"; exit 1
           fi
 
-          pack_library() {
-            format=$1
-            set +e
-            "$MCPP" pack --pkg-format "$format" | tee "pack-$format.log"
-            status=${PIPESTATUS[0]}
-            set -e
-            if [ "$status" -ne 0 ]; then
-              if grep -qE 'is a library|library target|single-file packs a program|pack format' "pack-$format.log"; then
-                echo "::error::the engine running this lane does not dispatch a library's staged tree (mcpp#1097); set MCPP_SOURCE_REF or raise MCPP_VERSION after its release."
-              fi
-              exit "$status"
-            fi
-          }
-          pack_library deb
-          pack_library rpm
+          "$MCPP" pack --pkg-format deb
+          "$MCPP" pack --pkg-format rpm
           deb=$(find target -name 'mathkit_0.1.0_*.deb' | head -1)
           rpm=$(find target -name 'mathkit-0.1.0-1.*.rpm' | head -1)
           test -n "$deb" && test -n "$rpm" || { echo "FAIL: no library package was produced"; exit 1; }
