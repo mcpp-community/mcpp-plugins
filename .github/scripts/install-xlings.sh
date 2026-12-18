@@ -12,8 +12,14 @@
 # `MCPP_VENDORED_XLINGS` as its own and copies it into its home, so the job
 # installs the newer one and names it there; the index it reads comes with it.
 #
-# THE INSTALLER IS THE PROJECT'S OWN, at the tag of the version it installs, so
-# the script that runs is the script that was released with that xlings.
+# HOW. Linux and macOS run the project's own installer at the tag of the version
+# it installs, so the script that runs is the one released with that xlings. On
+# Windows that installer (`quick_install.ps1`) stops in Windows PowerShell 5.1,
+# which the runner starts, with "The 'Range' header must be modified using the
+# appropriate property or method" while it probes the release sources, so the
+# script does what the installer does after it: it downloads the release's
+# bundle, checks the sha256 the release publishes beside it, unpacks it, and
+# runs the bundle's own `xlings self install`.
 #
 # The path goes to stdout and everything else to stderr, so a caller can write
 # `XL=$(bash .github/scripts/install-xlings.sh ...)`.
@@ -24,8 +30,17 @@ base="https://raw.githubusercontent.com/openxlings/xlings/v${version}/tools/othe
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
-            "\$env:XLINGS_VERSION='${version}'; irm ${base}/quick_install.ps1 | iex" >&2
+        release="https://github.com/openxlings/xlings/releases/download/v${version}"
+        asset="xlings-${version}-openkal-bundle.tar.gz"
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        curl -L -fsS --retry 3 --retry-all-errors -o "$work/$asset" "$release/$asset" >&2
+        curl -L -fsS --retry 3 --retry-all-errors -o "$work/$asset.sha256" "$release/$asset.sha256" >&2
+        want=$(cut -d' ' -f1 "$work/$asset.sha256" | tr -d '\r')
+        have=$(sha256sum "$work/$asset" | cut -d' ' -f1)
+        [ "$want" = "$have" ] || { echo "install-xlings: $asset is $have, the release states $want" >&2; exit 1; }
+        tar -xzf "$work/$asset" -C "$work" >&2
+        ( cd "$work/xlings-${version}-openkal-bundle" && ./bin/xlings.exe self install ) >&2
         xl="$(cygpath -u "$USERPROFILE")/.xlings/bin/xlings.exe" ;;
     *)
         curl -fsSL --retry 3 --retry-all-errors "${base}/quick_install.sh" | bash -s "v${version}" >&2
