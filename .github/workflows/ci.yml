@@ -119,6 +119,16 @@ env:
   # It moves to `MCPP_VERSION` once that release exists, so the ordinary path
   # runs the engine this collection states.
   MCPP_BOOTSTRAP: 2026.12.18.1
+  # THE xlings A WINDOWS JOB GIVES THE ENGINE, NEWER THAN THE ONE IT SHIPS.
+  #
+  # mcpp 2026.12.18.1 ships xlings 2026.12.5.3, whose index asks for
+  # `xim:curl@8.21.0` at a curl.se address that no longer exists, and `xim:msvc`
+  # and `xim:wix` depend on it: the two Windows jobs failed with `HTTP 404`.
+  # xlings 2026.12.18.1 reads the index with the fallback
+  # (openxlings/xim-pkgindex#2148). `.github/scripts/install-xlings.sh` installs
+  # it and the job names it in `MCPP_VENDORED_XLINGS`. Drop this once the engine
+  # ships an xlings that reads that index.
+  MCPP_XLINGS_VERSION: 2026.12.18.1
   # AN ENGINE BUILT FROM SOURCE, WHEN A DISPATCH NAMES ONE.
   #
   # Empty on every push and pull request, so the steps run the release above,
@@ -2394,6 +2404,12 @@ jobs:
           [ -f "$XL" ] || XL="$XL.exe"
           test -f "$XL" || { echo "no vendored xlings at $XL"; exit 1; }
           command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
+          # The index the engine's own xlings reads cannot install `xim:curl@8.21.0`
+          # on Windows (see MCPP_XLINGS_VERSION), which `msvc` and `wix` need.
+          if [ "$RUNNER_OS" = Windows ]; then
+            XL=$(bash .github/scripts/install-xlings.sh "$MCPP_XLINGS_VERSION")
+            command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
+          fi
           export MCPP_VENDORED_XLINGS="$XL"
           "$MCPP" self config --mirror GLOBAL
           echo "MCPP=$MCPP" >> "$GITHUB_ENV"
@@ -3226,6 +3242,12 @@ jobs:
           [ -f "$XL" ] || XL="$XL.exe"
           test -f "$XL" || { echo "no vendored xlings at $XL"; exit 1; }
           command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
+          # The index the engine's own xlings reads cannot install `xim:curl@8.21.0`
+          # on Windows (see MCPP_XLINGS_VERSION), which `msvc` and `wix` need.
+          if [ "$RUNNER_OS" = Windows ]; then
+            XL=$(bash .github/scripts/install-xlings.sh "$MCPP_XLINGS_VERSION")
+            command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
+          fi
           export MCPP_VENDORED_XLINGS="$XL"
           "$MCPP" self config --mirror GLOBAL
           echo "MCPP=$MCPP" >> "$GITHUB_ENV"
