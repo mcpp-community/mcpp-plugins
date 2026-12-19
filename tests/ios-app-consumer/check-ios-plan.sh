@@ -80,6 +80,11 @@ check_terminal_bundle() {
     echo "ok: mcpp.dist.apple.bundle is the plan's sole terminal artifact ($bundle_out)"
 }
 
+# The steps' runner (`xim:cmake`, asked for by an .ipa's staging): the plan names it and never runs
+# it, so a file where the payload keeps `cmake` is enough (as check-apple-plan.sh does).
+RUNNER=$(mktemp -d)
+mkdir -p "$RUNNER/bin" && : > "$RUNNER/bin/cmake" && chmod +x "$RUNNER/bin/cmake"
+
 rm -rf target
 "$MCPP" build > build.log 2>&1 || fail "the host build failed to compile build.mcpp" build.log
 BIN=target/.build-mcpp/build.mcpp.bin
@@ -110,7 +115,10 @@ run_row() {
     fi
     out=$(mktemp -d)
     env -i PATH="$PATH" \
-        MCPP_PACK_FORMAT=app \
+        MCPP_PACK_FORMAT="${PACK_FORMAT:-app}" \
+        MCPP_XPKG_XIM_CMAKE_DIR="$RUNNER" \
+        MCPP_DIST_APPLE_IDENTITY="${MCPP_DIST_APPLE_IDENTITY:-}" \
+        MCPP_DIST_APPLE_PROFILE="${MCPP_DIST_APPLE_PROFILE:-}" \
         MCPP_TARGET_OS="$os" \
         MCPP_TARGET_ENV="$envv" \
         MCPP_PACK_STAGE_DIR="$stage" \
@@ -453,5 +461,40 @@ grep -q '`options::identity` is not' /tmp/ios-plan-device-anon.log \
     || fail "a profile without an identity was not refused" /tmp/ios-plan-device-anon.log
 unset IOS_APP_CONSUMER_PROFILE IOS_APP_CONSUMER_NO_IDENTITY
 echo "ok: a profile for another identifier, on the simulator row, or without an identity is refused"
+
+echo "== the signing identity is the machine's (0.32.0) =="
+MCPP_DIST_APPLE_IDENTITY="Apple Development: Machine (ZZZZZ99999)" run_row devicemachine ios "" /tmp/ios-plan-device-machine.log > /dev/null
+log=/tmp/ios-plan-device-machine.log
+grep '"id":"mcpp.dist.apple.codesign"' "$log" | grep -q 'Apple Development: Machine (ZZZZZ99999)' \
+    || fail "MCPP_DIST_APPLE_IDENTITY did not replace the manifest's identity" "$log"
+grep -q 'Apple Development: Test (ABCDE12345)' "$log" \
+    && fail "the manifest's identity was still used beside MCPP_DIST_APPLE_IDENTITY" "$log"
+echo "ok: MCPP_DIST_APPLE_IDENTITY replaces the identity the build program states"
+MCPP_DIST_APPLE_PROFILE="$profiles/development.mobileprovision" run_row deviceenvprofile ios "" /tmp/ios-plan-device-envprofile.log > /dev/null
+grep '"id":"mcpp.dist.apple.provisioning-profile"' /tmp/ios-plan-device-envprofile.log | grep -q 'IosAppConsumer.app/embedded.mobileprovision' \
+    || fail "MCPP_DIST_APPLE_PROFILE did not embed the profile the build program does not name" /tmp/ios-plan-device-envprofile.log
+echo "ok: MCPP_DIST_APPLE_PROFILE names the profile the build program does not"
+
+echo "== --format ipa on the device row (0.32.0) =="
+PACK_FORMAT=ipa run_row deviceipa ios "" /tmp/ios-plan-device-ipa.log > /dev/null
+log=/tmp/ios-plan-device-ipa.log
+stage_line=$(grep -o '"id":"mcpp\.dist\.apple\.ipa-stage"[^}]*}' "$log") || fail "no ipa-stage step planned" "$log"
+ipa_line=$(grep -o '"id":"mcpp\.dist\.apple\.ipa"[^}]*}' "$log") || fail "no ipa step planned" "$log"
+quoted_inputs "$stage_line" | grep -q '/IosAppConsumer\.app"$' || fail "the .ipa's payload is not staged from the bundle" "$log"
+quoted_outputs "$stage_line" | grep -q '/Payload"$' || fail "the staging step does not write Payload/" "$log"
+echo "$ipa_line" | grep -q '"command":\["ditto","-c","-k","--sequesterRsrc","--keepParent","[^"]*/Payload","[^"]*/IosAppConsumer\.ipa"\]' \
+    || fail "the .ipa is not ditto's archive of Payload/ with Payload as its top directory" "$log"
+grep -q '"id":"mcpp.dist.apple.codesign"' "$log" || fail "the .ipa's bundle is not signed" "$log"
+echo "ok: the signed bundle is staged in Payload/ and archived as IosAppConsumer.ipa"
+
+PACK_FORMAT=ipa run_row simipa ios sim /tmp/ios-plan-sim-ipa.log > /dev/null
+grep -q 'an .ipa archives a signed iOS device bundle' /tmp/ios-plan-sim-ipa.log \
+    || fail "--format ipa on the simulator row was not refused" /tmp/ios-plan-sim-ipa.log
+grep -q '"id":"mcpp.dist.apple.bundle"' /tmp/ios-plan-sim-ipa.log \
+    && fail "a refused .ipa still planned a bundle" /tmp/ios-plan-sim-ipa.log
+IOS_APP_CONSUMER_NO_IDENTITY=1 PACK_FORMAT=ipa run_row anonipa ios "" /tmp/ios-plan-anon-ipa.log > /dev/null
+grep -q 'no signing identity' /tmp/ios-plan-anon-ipa.log \
+    || fail "--format ipa without an identity was not refused" /tmp/ios-plan-anon-ipa.log
+echo "ok: --format ipa off the device row, or without an identity, is refused"
 
 echo "PASS: dist-apple's iOS row, at the plan level"
