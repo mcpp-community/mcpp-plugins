@@ -337,6 +337,10 @@ struct options {
     std::string volume_name;
     std::string dmg;
 
+    // `--format ipa` (0.32.0): where the archive lands. Empty means
+    // `<out_dir>/<app_name>.ipa`. The device row only, signed with `identity`.
+    std::string ipa;
+
     // The runner of the steps of more than one command (0.25.0,
     // `mcpp.tools.steps`; `cmake` until mcpp#955): the `xim:cmake` payload,
     // asked for only when a plan copies a framework or stages a disk image,
@@ -376,6 +380,7 @@ struct plan {
     std::string       reason;
     std::string       bundle_path; // the <Name>.app directory
     std::string       dmg_path;    // the .dmg, under --format dmg
+    std::string       ipa_path;    // the .ipa, under --format ipa
     std::string       appdir;      // pack_stage_dir(), kept for the floor check
     std::vector<step> steps;
     explicit operator bool() const { return applies; }
@@ -842,13 +847,14 @@ inline plan plan_for(options opt = {}) {
     // `pack_format()` is what says so -- see `generate` for why the
     // DECLARATION must not be gated the same way.
     const std::string requested = mcpp::pack_format();
-    if (requested != "app" && requested != "dmg") {
+    if (requested != "app" && requested != "dmg" && requested != "ipa") {
         p.reason = requested.empty()
             ? "this build is not packaging"
-            : std::format("--format {} was requested, not app or dmg", requested);
+            : std::format("--format {} was requested, not app, dmg or ipa", requested);
         return p;
     }
     const bool dmg = requested == "dmg";
+    const bool ipa = requested == "ipa";
 
     // macOS or iOS only, and this is a refusal rather than a silent skip: a
     // user who typed `--format app` on Linux asked for something that does
@@ -873,6 +879,22 @@ inline plan plan_for(options opt = {}) {
     // row [of its own identity]"). Every place this member reads the
     // simulator/device split reads it from here, once.
     const bool isSim = isIos && (std::string(mcpp::target_env()) == "sim");
+    // AN .ipa IS A SIGNED DEVICE BUNDLE IN `Payload/`, ZIPPED (0.32.0): what is
+    // distributed and uploaded. The kind of export (development, ad hoc, store)
+    // is the identity's and the profile's, so this member has no option for it.
+    if (ipa && (!isIos || isSim)) {
+        return refuse(p, "an .ipa off the device row",
+            "mcpp.dist.apple: an .ipa archives a signed iOS device bundle, and this "
+            "build targets " + std::string(isSim ? "the iOS Simulator" : "macOS") + ".\n"
+            "  use: --target aarch64-ios --format ipa, or --format app here");
+    }
+    if (ipa && opt.identity.empty()) {
+        return refuse(p, "an .ipa without an identity",
+            "mcpp.dist.apple: an .ipa carries a signed bundle, and no signing identity "
+            "is given: a device refuses an unsigned one.\n"
+            "  set: MCPP_DIST_APPLE_IDENTITY (or options::identity), with "
+            "MCPP_DIST_APPLE_PROFILE for the provisioning profile");
+    }
 
     // THE STAGED TREE IS OPTIONAL, AND THAT IS THE WHOLE FINDING.
     //
@@ -1312,7 +1334,7 @@ inline plan plan_for(options opt = {}) {
     // plan has one.
     namespace steps = mcpp::tools::steps;
     std::string runner;
-    if (!frameworks.empty() || dmg) {
+    if (!frameworks.empty() || dmg || ipa) {
         const auto runnerSpec = steps::runner_spec("mcpp.dist.apple");
         const auto runnerTool = mcpp::plugins::tool::resolve(runnerSpec, opt.cmake);
         if (runnerTool.pending()) { p.reason = "cmake requested"; return p; }
@@ -1501,6 +1523,37 @@ inline plan plan_for(options opt = {}) {
         p.dmg_path = dmgPath;
     }
 
+    // `--format ipa`: the signed bundle in `Payload/`, then the archive, its
+    // one top directory `Payload` (`ditto --keepParent`). The staging directory
+    // is emptied and refilled by its own step, as the disk image's is.
+    if (ipa) {
+        const std::string ipaPath = !opt.ipa.empty() ? opt.ipa
+            : (std::filesystem::path(opt.out_dir) / (name + ".ipa")).string();
+        const std::string payload = (std::filesystem::path(opt.out_dir) / "dist-apple" / "ipa" / "Payload").string();
+        step staging;
+        staging.id          = "mcpp.dist.apple.ipa-stage";
+        staging.role        = "artifact";
+        staging.description = "IPA PAYLOAD";
+        staging.inputs      = { bundlePath };
+        attach(staging, runner, opt.out_dir, "ipa-stage",
+               steps::program{}.remove(payload)
+                               .mkdir(payload)
+                               .run({ "ditto", bundlePath,
+                                      payload + "/" + std::filesystem::path(bundlePath).filename().string() }));
+        staging.outputs     = { payload };
+        p.steps.push_back(staging);
+
+        step archive;
+        archive.id          = "mcpp.dist.apple.ipa";
+        archive.role        = "artifact";
+        archive.description = "IPA";
+        archive.argv        = { "ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", payload, ipaPath };
+        archive.inputs      = { payload };
+        archive.outputs     = { ipaPath };
+        p.steps.push_back(archive);
+        p.ipa_path = ipaPath;
+    }
+
     p.applies = true;
     return p;
 }
@@ -1588,6 +1641,18 @@ inline bool submit(const plan& p) {
 inline bool generate(options opt = {}) {
     mcpp::provides_pack_format("app");
     mcpp::provides_pack_format("dmg");
+    mcpp::provides_pack_format("ipa");
+    // THE SIGNING FACTS ARE THE MACHINE'S (0.32.0). An identity and a
+    // provisioning profile belong to whoever signs, not to the project: a CI job
+    // injects them from its secrets and a developer's machine has its own, so the
+    // manifest's values are defaults these variables replace. The team is the
+    // identity's and the profile's, so it is no input of its own.
+    for (auto [name, field] : {std::pair{"MCPP_DIST_APPLE_IDENTITY", &opt.identity},
+                               std::pair{"MCPP_DIST_APPLE_PROFILE", &opt.provisioning_profile},
+                               std::pair{"MCPP_DIST_APPLE_ENTITLEMENTS", &opt.entitlements}}) {
+        mcpp::rerun_if_env_changed(name);
+        if (const char* v = std::getenv(name); v && *v) *field = v;
+    }
     const std::string os = mcpp::target_os();
     if (os == "macos") {
         mcpp::link_flag("-Wl,-rpath,@executable_path/../Frameworks");
