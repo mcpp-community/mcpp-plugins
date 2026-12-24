@@ -1,6 +1,6 @@
 # Device and language rules
 
-The rules that compile one kind of translation unit with a compiler mcpp does not drive: GPU and accelerator languages (`rules-ascendc`, `rules-cuda`, `rules-hip`, `rules-sycl`), shader languages (`rules-spirv`, `rules-slang`, `rules-metal`), Swift (`rules-swift`) and Python bindings (`rules-python`). Each section states the module, the engine floor, what the rule needs and how it compiles. The environment each rule brings and the extensions it claims are in [00-engine-and-rules.md](00-engine-and-rules.md).
+The rules that compile one kind of translation unit with a compiler mcpp does not drive: GPU and accelerator languages (`rules-ascendc`, `rules-cuda`, `rules-hip`, `rules-sycl`), shader languages (`rules-spirv`, `rules-slang`, `rules-metal`), Swift (`rules-swift`), Python bindings (`rules-python`) and AMC interface contracts/projections (`rules-amc`). Each section states the module, the engine floor, what the rule needs and how it compiles. The environment each rule brings and the extensions it claims are in [00-engine-and-rules.md](00-engine-and-rules.md).
 
 ## `rules-ascendc`
 
@@ -71,3 +71,9 @@ The `tests/multi-accel-consumer` fixture selects `cuda+{sm_90},sycl+{nvptx64-sm_
 Module `mcpp.rules.python`; engine floor 2026.10.30.1; from 0.28.0.
 
 Binds a C++23 module's surface to Python from one declaration in `build.mcpp`: a native CPython extension over `mcpplibs.mwrap.nanobind`, or `extern "C"` glue and a `ctypes` wrapper with no Python build dependency. The rule claims no extension and names no `rule_module`; the project states the module and its exports in `build.mcpp`. See [rules-python](13-rules-python.md).
+
+## `rules-amc`
+
+Module `mcpp.rules.amc`; from 0.31.0.
+
+Runs the AMC interface compiler as declared build edges from one `build.mcpp` declaration: `amc build` turns a header, `.cppm` module interface or full manifest into `.abix`, `amc generate` projects C++ header and module, Rust, Zig, Lua and WASM, and optional `amc verify`/`amc metadata` edges check drift and extract metadata regions. The rule claims no extension and names no `rule_module`; the tool is the `xim:amc` payload with `$AMC`/`PATH` manual fallbacks. See [rules-amc](14-rules-amc.md).

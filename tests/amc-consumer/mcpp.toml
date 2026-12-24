@@ -1,0 +1,26 @@
+# Fixture for `mcpp.rules.amc`: an interface surface turned into ABIX and
+# projected by declared actions. The `amc` executable and its providers come
+# from the environment (`AMC=`) or PATH; the plugin declares `xim:amc` for
+# consumers that do not name a tool.
+[package]
+name        = "amc-consumer"
+namespace   = "example"
+version     = "0.1.0"
+description = "Fixture: an interface surface projected by mcpp.rules.amc"
+license     = "Apache-2.0"
+
+[language]
+standard   = "c++23"
+modules    = true
+import_std = true
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["rules-amc"], host-module = true }
+
+[build]
+sources      = ["src/*.cpp"]
+include_dirs = ["include"]
+
+[targets.app]
+kind = "bin"
+main = "src/main.cpp"

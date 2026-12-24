@@ -1,0 +1,17 @@
+import std;
+import mcpp;
+import mcpp.rules.amc;
+
+int main() {
+    mcpp::rules::amc::options o;
+    o.input.files    = {"src/api.cppm"};
+    o.input.symbols  = {"demo::Point", "demo::sum"};
+    o.projections    = {
+        {.language = "cpp", .expose_module = true},
+        {.language = "rust"},
+        {.language = "zig"},
+        {.language = "lua"},
+    };
+    o.metadata = true;
+    return mcpp::rules::amc::configure(o) ? 0 : 1;
+}
