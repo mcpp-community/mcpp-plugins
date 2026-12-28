@@ -60,7 +60,7 @@ their own build programs.
 
 **The engine floor.** A plugin states the first mcpp release it needs in
 `[package] mcpp = ">=<release>"`; an older engine stops before any other work
-and names the upgrade. This package's floor is 2026.12.28.1, the release that
+and names the upgrade. This package's floor is 2026.12.29.1, the release that
 speaks protocol 23 (`mcpp::place_products`) and accepts a feature whose
 `rule_module` compiles no source, which the `layout-*` plugins are.
 

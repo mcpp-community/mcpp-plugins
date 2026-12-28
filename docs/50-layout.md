@@ -37,4 +37,4 @@ The files are placed by the engine (mcpp SPEC-007, `place-products`), after a bu
 
 `build/` is outside `target/`: a project that uses `layout-xmake` adds it to its `.gitignore`.
 
-Engine floor: 2026.12.28.1, the release that speaks protocol 23. Criterion: `.github/scripts/check-layout.sh`, on Linux, macOS and Windows.
+Engine floor: 2026.12.29.1, the release that speaks protocol 23. Criterion: `.github/scripts/check-layout.sh`, on Linux, macOS and Windows.

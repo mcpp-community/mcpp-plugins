@@ -14,7 +14,7 @@ version     = "0.33.0"
 # the family `layout-*` states its directory with, and that accepts a feature
 # whose `rule_module` compiles no source. An older engine refuses this manifest
 # for that feature whatever a project requests, so the floor is the package's.
-mcpp        = ">=2026.12.28.1"
+mcpp        = ">=2026.12.29.1"
 description = "Official mcpp build plugins: rule packages under mcpp.rules.*, build-time utilities under mcpp.tools.*, each member selected by a feature"
 license     = "Apache-2.0"
 authors     = ["mcpp-community"]

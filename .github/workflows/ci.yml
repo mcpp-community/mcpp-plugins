@@ -108,12 +108,12 @@ env:
   # because program packages keep working on it; the library lane is the one
   # that needs this release.
   #
-  # 2026.12.28.1 IS WHAT 0.33.0'S LAYOUTS NEED, and the package floor states it:
+  # 2026.12.29.1 IS WHAT 0.33.0'S LAYOUTS NEED, and the package floor states it:
   # protocol 23 (`mcpp::place_products`), and a feature whose `rule_module`
   # compiles no source, which an older engine refuses when it reads the manifest.
   # The engine's own directories stand under `target/.build/` from this release,
   # so the steps that read a graph or a resolution read them there.
-  MCPP_VERSION: 2026.12.28.1
+  MCPP_VERSION: 2026.12.29.1
   # THE ENGINE KEEPS ITS OWN REGISTRY, below `MCPP_HOME`. An mcpp that xlings installed takes its packages through that
   # xlings and its store; the steps read what was installed below `$MCPP_HOME/registry`, and the cache keeps that home.
   MCPP_XLINGS_PROVIDER: builtin

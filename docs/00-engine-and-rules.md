@@ -33,7 +33,7 @@ path, runtime search directory -- and never by what is in it, so a plan made
 before the installation is the plan made after it.
 
 A `layout-*` plugin has no input to compile and no action to run. It states a
-directory (`mcpp::place_products`, mcpp 2026.12.28.1+), and the engine places
+directory (`mcpp::place_products`, mcpp 2026.12.29.1+), and the engine places
 the products there after each build that succeeded. It is not a `dist-*`: that
 family is for who installs the program and holds for `mcpp pack`, this one for
 who develops it and holds for every build. Its feature names a `rule_module` and

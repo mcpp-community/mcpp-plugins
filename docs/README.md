@@ -22,7 +22,7 @@ records under [`../.agents/docs/`](../.agents/docs/) — a page cites no record.
 The README's tables carry feature, behaviour, doc and maintainer; this is the
 same list with the module each feature compiles and the mcpp release its
 behaviour first needed. From 0.33.0 the package as a whole needs mcpp
-2026.12.28.1 (`[package] mcpp`), and 0.21.0 to 0.32.0 need 2026.10.30.1; cross CMake subprojects that link executables
+2026.12.29.1 (`[package] mcpp`), and 0.21.0 to 0.32.0 need 2026.10.30.1; cross CMake subprojects that link executables
 or shared libraries require mcpp 2026.11.7.1 or later, and cross configuration
 requires CMake 3.19 or later.
 
@@ -52,8 +52,8 @@ requires CMake 3.19 or later.
 | `deps-vcpkg` | `mcpp.deps.vcpkg` | 2026.10.1.3 | Installs a `vcpkg.json` manifest as an action with the toolset mcpp resolved, and maps the prefix into the build. | [deps](40-deps.md#deps-vcpkg) |
 | `deps-cmake` | `mcpp.deps.cmake` | 2026.10.1.3; a cross build or a graph-supplied libstdc++ 2026.10.30.1 | Builds and installs a CMake subproject as an action with Ninja and the toolset mcpp resolved -- for another target or a graph-supplied libstdc++, the compilers and words of the engine's contract -- keeps the installation for any build with the same key, and maps the prefix into the build. | [deps](40-deps.md#deps-cmake) |
 | `deps-archive` | `mcpp.deps.archive` | 2026.10.1.3 | Extracts a zip archive the project keeps and places its tree beside the program. | [deps](40-deps.md#deps-archive) |
-| `layout-cargo` | `mcpp.layout.cargo` | 2026.12.28.1 | Places the products of every build where Cargo writes them: `target/debug/`, `target/release/`. | [layout](50-layout.md) |
-| `layout-xmake` | `mcpp.layout.xmake` | 2026.12.28.1 | Places the products of every build where xmake writes them: `build/<platform>/<architecture>/<mode>/`. | [layout](50-layout.md) |
+| `layout-cargo` | `mcpp.layout.cargo` | 2026.12.29.1 | Places the products of every build where Cargo writes them: `target/debug/`, `target/release/`. | [layout](50-layout.md) |
+| `layout-xmake` | `mcpp.layout.xmake` | 2026.12.29.1 | Places the products of every build where xmake writes them: `build/<platform>/<architecture>/<mode>/`. | [layout](50-layout.md) |
 
 Some features add a sub-capability: `dist-apk-kotlin` and `dist-apk-maven`
 (Kotlin sources, a Maven graph), and `deps`, which the deps plugins imply.
