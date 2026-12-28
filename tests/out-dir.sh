@@ -3,7 +3,7 @@
 # current directory. mcpp 2026.10.10.1 and later give each configuration its own
 # output directory and record it as the root package's `outDir` in
 # resolution.json; earlier engines use target/.build-mcpp/out.
-r=$(ls -t target/*/*/resolution.json 2>/dev/null | head -1)
+r=$(ls -t target/.build/*/resolution.json 2>/dev/null | head -1)
 if [ -n "$r" ]; then
     py=$(command -v python3 || command -v python)
     d=$("$py" -c 'import json, sys

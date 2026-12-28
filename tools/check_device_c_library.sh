@@ -53,7 +53,7 @@ for d in "$@"; do
         fails=$((fails + 1)); continue; }
 
     ninja=""
-    for candidate in "$d"/target/*/*/build.ninja; do
+    for candidate in "$d"/target/.build/*/build.ninja; do
         [ -f "$candidate" ] || continue
         if grep -q '^rule mcpp_action_' "$candidate"; then ninja="$candidate"; break; fi
     done

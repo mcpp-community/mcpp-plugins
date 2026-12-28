@@ -978,7 +978,7 @@ tool_sources() {
     record() {
         python3 - <<'PYEOF'
 import glob, json, sys
-paths = glob.glob("target/*/*/resolution.json")
+paths = glob.glob("target/.build/*/resolution.json")
 if not paths:
     print("NO-RECORD"); raise SystemExit(0)
 doc = json.load(open(sorted(paths)[0]))

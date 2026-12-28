@@ -14,7 +14,7 @@
 # every build passed and every build program in an editor showed a module that
 # was "not found". docs/01-plugin-development.md §4 states the rule this enforces.
 #
-# Environment: MCPP (llvm); MCPP_EDITOR and MCPPLS (editor).
+# Environment: MCPP; MCPPLS (editor).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -61,7 +61,7 @@ llvm_lane() {
         rm -rf target; mkdir -p target/ci
         "$MCPP" build --toolchain "$LLVM" > target/ci/llvm-build.log 2>&1 ||
             { cat target/ci/llvm-build.log; fail "$fixture does not build under $LLVM"; }
-        grep -q -- '-stdlib=libc++' target/*/*/build.ninja ||
+        grep -q -- '-stdlib=libc++' target/.build/*/build.ninja ||
             fail "$fixture was not linked against libc++: the lane did not build what it says it built"
         if [ "$fixture" = plugin-logic ]; then
             # The kit's verdicts, counted against the cases the fixture declares,
@@ -104,13 +104,13 @@ llvm_lane() {
 # (before 2026.10.11.1); zero errors from a file nobody compiled is the silent
 # pass this lane exists to prevent.
 editor_lane() {
-    : "${MCPP_EDITOR:?MCPP_EDITOR names the mcpp mcppls runs}"
+    : "${MCPP:?MCPP names the mcpp mcppls runs}"
     : "${MCPPLS:?MCPPLS names the mcppls binary of the payload}"
-    export PATH="$(dirname "$MCPP_EDITOR"):$PATH"
+    export PATH="$(dirname "$MCPP"):$PATH"
     export MCPPLS_CACHE_DIR="${RUNNER_TEMP:-/tmp}/mcppls-cache"
     local summary="${GITHUB_STEP_SUMMARY:-/dev/null}" failed=0 checked=0 dir fixture out
     {
-        echo "### build.mcpp in the editor ($("$MCPPLS" --version | head -1), $("$MCPP_EDITOR" --version | head -1))"
+        echo "### build.mcpp in the editor ($("$MCPPLS" --version | head -1), $("$MCPP" --version | head -1))"
         echo
         echo "| fixture | errors | warnings | diagnostics |"
         echo "|---|---|---|---|"
@@ -125,7 +125,7 @@ editor_lane() {
         # the toolchain a fixture pins, the Qt SDK, a shader compiler -- and
         # without it the build database describes no build program, so the
         # editor finds not even `mcpp` (measured on a fresh runner).
-        (cd "$dir" && "$MCPP_EDITOR" build --configure-only) > "${out%.json}.configure.log" 2>&1 ||
+        (cd "$dir" && "$MCPP" build --configure-only) > "${out%.json}.configure.log" 2>&1 ||
             { cat "${out%.json}.configure.log"
               echo "| $fixture | — | — | \`mcpp build --configure-only\` failed |" >> "$summary"; failed=1; continue; }
         # mcppls exits 1 when it reports an error and still writes the report,

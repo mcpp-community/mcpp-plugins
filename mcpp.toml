@@ -1,7 +1,7 @@
 [package]
 name        = "plugins"
 namespace   = "mcpp"
-version     = "0.32.0"
+version     = "0.33.0"
 # The first mcpp release that speaks protocol 17 (SPEC-013, mcpp#847): the
 # platform's directives `mcpp.plugins.platform` states (`link_driver`,
 # `link_input`, `artifact_name`, `seal`, `run_host`), the `platform` phase, and
@@ -9,7 +9,12 @@ version     = "0.32.0"
 # reads. It carries protocol 15 (mcpp#755): `xpkg_source`, `xpkg_program`,
 # `xpkg_request`, `mcpp::decision`, `mcpp::toolchain`, `mcpp::phase`, and the
 # `provision = "on-request"` entries below.
-mcpp        = ">=2026.10.30.1"
+#
+# 0.33.0: the release that speaks protocol 23, `mcpp::place_products`, which
+# the family `layout-*` states its directory with, and that accepts a feature
+# whose `rule_module` compiles no source. An older engine refuses this manifest
+# for that feature whatever a project requests, so the floor is the package's.
+mcpp        = ">=2026.12.28.1"
 description = "Official mcpp build plugins: rule packages under mcpp.rules.*, build-time utilities under mcpp.tools.*, each member selected by a feature"
 license     = "Apache-2.0"
 authors     = ["mcpp-community"]
@@ -356,6 +361,20 @@ implies = ["dist-apk"]
 #
 # `deps` is the unit the members import, as `plugins-core` is for the rest; a
 # consumer never names it.
+# WHERE THE PRODUCTS OF A BUILD ARE PLACED BESIDE THE ENGINE'S OWN PATH
+# (0.33.0). `layout-*` is for who develops the project and holds for every
+# build; `dist-*` is for who installs it and holds for `mcpp pack`. A member has
+# no source to compile, so it states no `device_extensions`: the engine calls its
+# `apply()` in every build of the project that requests the feature. It imports
+# `mcpp` alone and does not imply `plugins-core`.
+[features.layout-cargo]
+sources     = ["layout/cargo.cppm"]
+rule_module = "mcpp.layout.cargo"
+
+[features.layout-xmake]
+sources     = ["layout/xmake.cppm"]
+rule_module = "mcpp.layout.xmake"
+
 [features.deps]
 sources = ["deps/deps.cppm", "deps/compat/names.cppm"]
 implies = ["plugins-core"]

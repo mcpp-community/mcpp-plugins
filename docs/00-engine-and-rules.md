@@ -4,13 +4,14 @@ How a rule reaches the engine: each rule declares its own environment and the fi
 
 ## Naming, in full
 
-The four families answer four different questions, and the prefix is which
+The five families answer five different questions, and the prefix is which
 one a plugin answers:
 
 ```
 rules-*   how is this translation unit compiled
 tools-*   what does the build program need to do itself
 dist-*    what comes out of the link, and in what form a user installs it
+layout-*  where the products of a build are placed
 deps-*    where does a library come from
 ```
 
@@ -30,6 +31,14 @@ the plugin writes -- so the package builds no program for it. The build
 program refers to the prefix by name -- include directory, libraries by full
 path, runtime search directory -- and never by what is in it, so a plan made
 before the installation is the plan made after it.
+
+A `layout-*` plugin has no input to compile and no action to run. It states a
+directory (`mcpp::place_products`, mcpp 2026.12.28.1+), and the engine places
+the products there after each build that succeeded. It is not a `dist-*`: that
+family is for who installs the program and holds for `mcpp pack`, this one for
+who develops it and holds for every build. Its feature names a `rule_module` and
+no `device_extensions`, so the engine calls the module's `apply()` in every
+project that requests the feature.
 
 The `mcpp.` prefix is reserved for this package: mcpp warns when a module under
 it is declared by a package outside the `mcpp` namespace. `mcpp.build.*` is the

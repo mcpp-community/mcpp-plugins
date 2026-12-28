@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       mcpp_source_ref:
-        description: "A branch or tag of mcpp-community/mcpp to build and run in place of the release MCPP_BOOTSTRAP names"
+        description: "A branch of mcpp-community/mcpp whose newest candidate runs in place of the release MCPP_VERSION names"
         required: false
         default: ""
 
@@ -107,54 +107,30 @@ env:
   # as it already does for a program. The package floor stays 2026.10.30.1,
   # because program packages keep working on it; the library lane is the one
   # that needs this release.
-  MCPP_VERSION: 2026.12.18.1
-  # THE RELEASE EVERY JOB FETCHES, WHICH IS NOT ALWAYS THE ONE UNDER TEST.
   #
-  # `MCPP_VERSION` states the engine this collection's lanes need -- the package
-  # floor (`[package] mcpp`) the oldest it loads on -- and a release of it may not exist
-  # yet: 0.19.0 was written against mcpp#755 and pinned 2026.10.1.3 before that
-  # release was published. Every fetch therefore names this variable instead, and
-  # the dispatch input `mcpp_source_ref` builds the engine under review with it.
+  # 2026.12.28.1 IS WHAT 0.33.0'S LAYOUTS NEED, and the package floor states it:
+  # protocol 23 (`mcpp::place_products`), and a feature whose `rule_module`
+  # compiles no source, which an older engine refuses when it reads the manifest.
+  # The engine's own directories stand under `target/.build/` from this release,
+  # so the steps that read a graph or a resolution read them there.
+  MCPP_VERSION: 2026.12.28.1
+  # THE ENGINE KEEPS ITS OWN REGISTRY, below `MCPP_HOME`. An mcpp that xlings installed takes its packages through that
+  # xlings and its store; the steps read what was installed below `$MCPP_HOME/registry`, and the cache keeps that home.
+  MCPP_XLINGS_PROVIDER: builtin
+  # AN ENGINE THAT IS NOT RELEASED YET, WHEN A DISPATCH NAMES ONE.
   #
-  # It moves to `MCPP_VERSION` once that release exists, so the ordinary path
-  # runs the engine this collection states.
-  MCPP_BOOTSTRAP: 2026.12.18.1
-  # THE xlings A WINDOWS JOB GIVES THE ENGINE, NEWER THAN THE ONE IT SHIPS.
-  #
-  # mcpp 2026.12.18.1 ships xlings 2026.12.5.3, whose index asks for
-  # `xim:curl@8.21.0` at a curl.se address that no longer exists, and `xim:msvc`
-  # and `xim:wix` depend on it: the two Windows jobs failed with `HTTP 404`.
-  # xlings 2026.12.18.1 reads the index with the fallback
-  # (openxlings/xim-pkgindex#2148). `openxlings/setup-xlings` installs it
-  # and the job names its `path` output in `MCPP_VENDORED_XLINGS`. Drop this once the engine
-  # ships an xlings that reads that index.
-  MCPP_XLINGS_VERSION: 2026.12.18.1
-  # AN ENGINE BUILT FROM SOURCE, WHEN A DISPATCH NAMES ONE.
-  #
-  # Empty on every push and pull request, so the steps run the release above,
-  # unless the repository variable `MCPP_SOURCE_REF` names the engine a pending
-  # release of this collection is written against (it is removed once that
-  # engine is released). A dispatch that names a branch or tag of
-  # mcpp-community/mcpp through the `mcpp_source_ref` input, or the variable,
-  # has `.github/scripts/mcpp-under-review.sh` build
-  # that reference with the release above and point `$MCPP` at the result, in
-  # each job that fetches mcpp, and the step after it checks that the steps run
-  # what it built. This is how a change to the engine is measured against this
-  # collection before either is released.
+  # Empty on every push and pull request, so the steps run the release above, unless the repository variable
+  # `MCPP_SOURCE_REF` names the engine a pending release of this collection is written against (it is removed once that
+  # engine is released). It is a branch of mcpp-community/mcpp whose CI kept a candidate, the bundle its release
+  # publishes: a change to the engine is measured against this collection before either is released.
   MCPP_SOURCE_REF: ${{ inputs.mcpp_source_ref || vars.MCPP_SOURCE_REF || '' }}
-  # THE EDITOR LANE'S TWO PROGRAMS (0.19.1), PINNED. mcppls reads a fixture's
+  # THE EDITOR LANE'S SERVER (0.19.1), PINNED. mcppls reads a fixture's
   # `build.mcpp` as an editor does, with its own clangd over the GCC
   # toolchain's libstdc++ -- the one combination no build compiles. The mcpp it
-  # runs is the first release that describes build programs in the build
-  # database (2026.10.11.1); under an older one mcppls reads no build program
-  # and says so, which the lane counts as a failure. Raising either is a
-  # one-line change here. The mcpp is the bootstrap release, which also builds
-  # the engine under review when `MCPP_SOURCE_REF` names one. 2026.12.13.2: a
-  # project described offline plans its build programs over the project's lock,
-  # so a git branch they reach (the platform plugin's mcpplibs.os) is the commit
-  # the build used, not resolved again (mcpp#1084).
+  # runs is the one every job runs: it describes build programs in the build
+  # database (since 2026.10.11.1), and a fixture's package floor admits no
+  # older one.
   MCPPLS_VERSION: 0.0.15
-  MCPP_EDITOR_VERSION: 2026.12.13.2
   # PINNED, AND WITHOUT IT THE CACHE BELOW CACHED NOTHING.
   #
   # A released mcpp is self-contained: with no `MCPP_HOME`, `mcpp self env`
@@ -191,54 +167,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.mcpp
-          key: mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-${{ hashFiles('tests/*/mcpp.toml') }}
+          key: mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-${{ hashFiles('tests/*/mcpp.toml') }}
           restore-keys: |
-            mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-
+            mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-
 
-      - name: Fetch the released mcpp
-        run: |
-          curl -L -fsS --retry 3 --retry-all-errors -o mcpp.tar.gz \
-            "https://github.com/mcpp-community/mcpp/releases/download/v${MCPP_BOOTSTRAP}/mcpp-${MCPP_BOOTSTRAP}-linux-x86_64.tar.gz"
-          tar -xzf mcpp.tar.gz
-          MCPP="$PWD/mcpp-${MCPP_BOOTSTRAP}-linux-x86_64/bin/mcpp"
-          "$MCPP" --version
-          # THE BUNDLED xlings, NAMED EXPLICITLY BECAUSE `MCPP_HOME` IS PINNED.
-          #
-          # A released tarball carries its own xlings at `registry/bin/xlings`
-          # and finds it there when its home IS that tarball. Pinning the home
-          # elsewhere moves the place mcpp looks, so the first command fails
-          # with `xlings binary not found` -- measured. The override is needed
-          # only for that first call: mcpp copies the binary into the pinned
-          # home and answers from there afterwards.
-          export MCPP_VENDORED_XLINGS="$PWD/mcpp-${MCPP_BOOTSTRAP}-linux-x86_64/registry/bin/xlings"
-          "$MCPP" self config --mirror GLOBAL
-          echo "MCPP=$MCPP" >> "$GITHUB_ENV"
-          echo "MCPP_VENDORED_XLINGS=$MCPP_VENDORED_XLINGS" >> "$GITHUB_ENV"
-
-      # THE ENGINE THE STEPS BELOW RUN: the release fetched above, or mcpp built
-      # from `MCPP_SOURCE_REF` (see the workflow's `env`). A cold build of mcpp
-      # is the longest step of the job, which is what its timeout is sized for.
-      - name: the mcpp under review, built from MCPP_SOURCE_REF when it is set
-        timeout-minutes: 45
-        run: bash .github/scripts/mcpp-under-review.sh
-
-      # THE CRITERION FOR THE STEP ABOVE, IN A LATER STEP, because what that step
-      # writes to `GITHUB_ENV` governs only the steps after it.
-      - name: the steps below run the mcpp under review
-        if: env.MCPP_SOURCE_REF != ''
-        timeout-minutes: 5
-        run: |
-          set -eu
-          [ "$MCPP" = "$MCPP_UNDER_REVIEW" ] || {
-            echo "::error::the steps run $MCPP, and the mcpp built from $MCPP_SOURCE_REF is $MCPP_UNDER_REVIEW"; exit 1; }
-          version=$("$MCPP" --version | head -1)
-          [ "$version" = "$MCPP_UNDER_REVIEW_VERSION" ] || {
-            echo "::error::$MCPP prints '$version', and the build printed '$MCPP_UNDER_REVIEW_VERSION'"; exit 1; }
-          # A reading, not a criterion: the two engines' versions, which may be
-          # equal when the reference has not moved the version yet, so the
-          # criterion above is the path and not the version.
-          echo "READING released: $("$MCPP_RELEASED" --version | head -1); under review: $version"
-          echo "ok: the steps run $version, built from $MCPP_SOURCE_REF"
+      - name: The mcpp the steps run
+        timeout-minutes: 30
+        uses: ./.github/actions/use-mcpp
 
       # The rule's output is a header holding the SPIR-V module; the program
       # checks the magic number in its first word, so no Vulkan runtime is
@@ -1260,7 +1195,7 @@ jobs:
           grep -q '^magic=07230203' run.log
           grep -q '^all ok' run.log
           test -f $(sh "$GITHUB_WORKSPACE/tests/out-dir.sh")/slang/scale.spv
-          if grep -q 'source-embed' target/*/*/build.ninja; then
+          if grep -q 'source-embed' target/.build/*/build.ninja; then
             echo "FAIL: sidecar storage still asked slangc to embed"; exit 1
           fi
           bin=$(ls target/*/*/bin/slang-sidecar)
@@ -2071,6 +2006,10 @@ jobs:
       - name: the deps plugins' decisions hold against stated build contexts (mcpp.plugins.testing)
         run: bash .github/scripts/check-deps-and-qt.sh plugin-logic
 
+      # ── layout-cargo and layout-xmake (0.33.0) ────────────────────────────
+      - name: the layouts place the products of every build
+        run: bash .github/scripts/check-layout.sh
+
       # A compatibility unit keeps a behaviour for six months after the release
       # that replaced it, and this step fails once its date has passed.
       - name: compatibility units retire themselves
@@ -2211,26 +2150,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.mcpp
-          key: mcpp-sandbox-llvm-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-${{ hashFiles('tests/*/mcpp.toml') }}
+          key: mcpp-sandbox-llvm-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-${{ hashFiles('tests/*/mcpp.toml') }}
           restore-keys: |
-            mcpp-sandbox-llvm-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-
+            mcpp-sandbox-llvm-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-
 
-      - name: Fetch the released mcpp
-        run: |
-          curl -L -fsS --retry 3 --retry-all-errors -o mcpp.tar.gz \
-            "https://github.com/mcpp-community/mcpp/releases/download/v${MCPP_BOOTSTRAP}/mcpp-${MCPP_BOOTSTRAP}-linux-x86_64.tar.gz"
-          tar -xzf mcpp.tar.gz
-          MCPP="$PWD/mcpp-${MCPP_BOOTSTRAP}-linux-x86_64/bin/mcpp"
-          "$MCPP" --version
-          # The bundled xlings, named because `MCPP_HOME` is pinned (see consumers).
-          export MCPP_VENDORED_XLINGS="$PWD/mcpp-${MCPP_BOOTSTRAP}-linux-x86_64/registry/bin/xlings"
-          "$MCPP" self config --mirror GLOBAL
-          echo "MCPP=$MCPP" >> "$GITHUB_ENV"
-          echo "MCPP_VENDORED_XLINGS=$MCPP_VENDORED_XLINGS" >> "$GITHUB_ENV"
-
-      - name: the mcpp under review, built from MCPP_SOURCE_REF when it is set
-        timeout-minutes: 45
-        run: bash .github/scripts/mcpp-under-review.sh
+      - name: The mcpp the steps run
+        timeout-minutes: 30
+        uses: ./.github/actions/use-mcpp
 
       - name: the collection builds and runs under clang with libc++
         run: bash .github/scripts/check-toolchain-lanes.sh llvm
@@ -2251,36 +2177,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.mcpp
-          key: mcpp-sandbox-editor-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_EDITOR_VERSION }}-${{ hashFiles('tests/*/mcpp.toml') }}
+          key: mcpp-sandbox-editor-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-${{ hashFiles('tests/*/mcpp.toml') }}
           restore-keys: |
-            mcpp-sandbox-editor-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_EDITOR_VERSION }}-
+            mcpp-sandbox-editor-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-
 
-      - name: Fetch the mcpp the editor runs
-        run: |
-          curl -L -fsS --retry 3 --retry-all-errors -o mcpp.tar.gz \
-            "https://github.com/mcpp-community/mcpp/releases/download/v${MCPP_EDITOR_VERSION}/mcpp-${MCPP_EDITOR_VERSION}-linux-x86_64.tar.gz"
-          tar -xzf mcpp.tar.gz
-          MCPP_EDITOR="$PWD/mcpp-${MCPP_EDITOR_VERSION}-linux-x86_64/bin/mcpp"
-          export MCPP_VENDORED_XLINGS="$PWD/mcpp-${MCPP_EDITOR_VERSION}-linux-x86_64/registry/bin/xlings"
-          "$MCPP_EDITOR" --version
-          "$MCPP_EDITOR" self config --mirror GLOBAL
-          echo "MCPP_EDITOR=$MCPP_EDITOR" >> "$GITHUB_ENV"
-          echo "MCPP=$MCPP_EDITOR" >> "$GITHUB_ENV"
-          echo "MCPP_VENDORED_XLINGS=$MCPP_VENDORED_XLINGS" >> "$GITHUB_ENV"
-
-      # THE EDITOR READS WITH THE ENGINE UNDER REVIEW WHEN ONE IS NAMED: a
-      # fixture whose package floor is that engine is refused by the release.
-      - name: the mcpp under review, built from MCPP_SOURCE_REF when it is set
-        timeout-minutes: 45
-        run: bash .github/scripts/mcpp-under-review.sh
-
-      - name: the editor runs the mcpp under review
-        if: env.MCPP_SOURCE_REF != ''
-        timeout-minutes: 5
-        run: |
-          set -eu
-          echo "MCPP_EDITOR=$MCPP_UNDER_REVIEW" >> "$GITHUB_ENV"
-          echo "ok: the editor runs $MCPP_UNDER_REVIEW_VERSION, built from $MCPP_SOURCE_REF"
+      - name: The mcpp the steps run
+        timeout-minutes: 30
+        uses: ./.github/actions/use-mcpp
 
       - name: Fetch the mcppls release payload, checked against its SHA256SUMS
         run: |
@@ -2340,12 +2243,8 @@ jobs:
           # states (macOS 14) is the minos its released binaries declare.
           - name: macos arm64
             runs-on: macos-15
-            asset: macosx-arm64.tar.gz
-            dir-suffix: macosx-arm64
           - name: windows x86_64
             runs-on: windows-2022
-            asset: windows-x86_64.zip
-            dir-suffix: windows-x86_64
     defaults:
       run:
         shell: bash
@@ -2369,87 +2268,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.mcpp
-          key: mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-${{ hashFiles('tests/spirv-consumer/mcpp.toml') }}
+          key: mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-${{ hashFiles('tests/spirv-consumer/mcpp.toml') }}
           restore-keys: |
-            mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-
+            mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-
 
-      # THE xlings THE ENGINE IS GIVEN ON WINDOWS (see MCPP_XLINGS_VERSION). The
-      # action installs it and names the executable in `path`; it stays off PATH
-      # because the engine takes it through MCPP_VENDORED_XLINGS and nothing else
-      # in the job should start finding it.
-      - name: Install the xlings the engine is given
-        id: xlings
-        if: runner.os == 'Windows'
-        uses: openxlings/setup-xlings@v1
-        with:
-          version: ${{ env.MCPP_XLINGS_VERSION }}
-          add-to-path: false
-
-      - name: Fetch the released mcpp
-        run: |
-          set -e
-          curl -L -fsS --retry 3 --retry-all-errors -o mcpp.pkg \
-            "https://github.com/mcpp-community/mcpp/releases/download/v${MCPP_BOOTSTRAP}/mcpp-${MCPP_BOOTSTRAP}-${{ matrix.asset }}"
-          case "${{ matrix.asset }}" in
-            # The runner image may have no unzip; 7-Zip is on every Windows image.
-            *.zip) if command -v unzip > /dev/null; then unzip -q mcpp.pkg; else 7z x -y mcpp.pkg > /dev/null; fi ;;
-            *)     tar -xzf mcpp.pkg ;;
-          esac
-          dir="mcpp-${MCPP_BOOTSTRAP}-${{ matrix.dir-suffix }}"
-          MCPP="$PWD/$dir/bin/mcpp"
-          "$MCPP" --version
-          # The bundled xlings, named explicitly because MCPP_HOME is pinned
-          # away from the tarball. See the Linux job for the measurement.
-          #
-          # The suffix is the host's: the Windows distribution ships
-          # `registry/bin/xlings.exe`, and a variable pointing at a file that
-          # does not exist produces `error: xlings binary not found` naming
-          # three remedies, none of which is the one that applies.
-          # Two host differences, and the second one is the interesting one.
-          # The suffix: the Windows distribution ships `xlings.exe`. The PATH
-          # SHAPE: this job runs under Git Bash, whose `$PWD` is a POSIX path
-          # (`/d/a/...`), while `mcpp` is a native Windows program and reads
-          # this variable as a Windows path. Both failures report the same
-          # `error: xlings binary not found` and offer the same three remedies,
-          # none of which is "the path you gave is in the other syntax".
-          XL="$PWD/$dir/registry/bin/xlings"
-          [ -f "$XL" ] || XL="$XL.exe"
-          test -f "$XL" || { echo "no vendored xlings at $XL"; exit 1; }
-          command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
-          # The index the engine's own xlings reads cannot install `xim:curl@8.21.0`
-          # on Windows (see MCPP_XLINGS_VERSION), which `msvc` and `wix` need.
-          if [ "$RUNNER_OS" = Windows ]; then
-            XL="${{ steps.xlings.outputs.path }}"
-          fi
-          export MCPP_VENDORED_XLINGS="$XL"
-          "$MCPP" self config --mirror GLOBAL
-          echo "MCPP=$MCPP" >> "$GITHUB_ENV"
-          echo "MCPP_VENDORED_XLINGS=$MCPP_VENDORED_XLINGS" >> "$GITHUB_ENV"
-
-      # THE ENGINE THE STEPS BELOW RUN: the release fetched above, or mcpp built
-      # from `MCPP_SOURCE_REF` (see the workflow's `env`). A cold build of mcpp
-      # is the longest step of the job, which is what its timeout is sized for.
-      - name: the mcpp under review, built from MCPP_SOURCE_REF when it is set
-        timeout-minutes: 45
-        run: bash .github/scripts/mcpp-under-review.sh
-
-      # THE CRITERION FOR THE STEP ABOVE, IN A LATER STEP, because what that step
-      # writes to `GITHUB_ENV` governs only the steps after it.
-      - name: the steps below run the mcpp under review
-        if: env.MCPP_SOURCE_REF != ''
-        timeout-minutes: 5
-        run: |
-          set -eu
-          [ "$MCPP" = "$MCPP_UNDER_REVIEW" ] || {
-            echo "::error::the steps run $MCPP, and the mcpp built from $MCPP_SOURCE_REF is $MCPP_UNDER_REVIEW"; exit 1; }
-          version=$("$MCPP" --version | head -1)
-          [ "$version" = "$MCPP_UNDER_REVIEW_VERSION" ] || {
-            echo "::error::$MCPP prints '$version', and the build printed '$MCPP_UNDER_REVIEW_VERSION'"; exit 1; }
-          # A reading, not a criterion: the two engines' versions, which may be
-          # equal when the reference has not moved the version yet, so the
-          # criterion above is the path and not the version.
-          echo "READING released: $("$MCPP_RELEASED" --version | head -1); under review: $version"
-          echo "ok: the steps run $version, built from $MCPP_SOURCE_REF"
+      - name: The mcpp the steps run
+        timeout-minutes: 30
+        uses: ./.github/actions/use-mcpp
 
       # FIRST, BECAUSE IT IS THE CHEAPER QUESTION AND THE MORE INFORMATIVE
       # ANSWER. Every other step here drives one rule end to end and needs
@@ -3103,6 +2928,10 @@ jobs:
       - name: the deps plugins' decisions hold against stated build contexts (mcpp.plugins.testing)
         run: bash .github/scripts/check-deps-and-qt.sh plugin-logic
 
+      - name: the layouts place the products of every build
+        shell: bash
+        run: bash .github/scripts/check-layout.sh
+
       # ── deps-vcpkg, deps-cmake and rules-qt (0.13.0) ──────────────────────
       #
       # The same criteria as the Linux job, from the same script. On Windows the
@@ -3218,87 +3047,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.mcpp
-          key: mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-${{ hashFiles('tests/vcpkg-consumer/mcpp.toml') }}
+          key: mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-${{ hashFiles('tests/vcpkg-consumer/mcpp.toml') }}
           restore-keys: |
-            mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_BOOTSTRAP }}-
+            mcpp-sandbox-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.MCPP_VERSION }}-
 
-      # THE xlings THE ENGINE IS GIVEN ON WINDOWS (see MCPP_XLINGS_VERSION). The
-      # action installs it and names the executable in `path`; it stays off PATH
-      # because the engine takes it through MCPP_VENDORED_XLINGS and nothing else
-      # in the job should start finding it.
-      - name: Install the xlings the engine is given
-        id: xlings
-        if: runner.os == 'Windows'
-        uses: openxlings/setup-xlings@v1
-        with:
-          version: ${{ env.MCPP_XLINGS_VERSION }}
-          add-to-path: false
-
-      - name: Fetch the released mcpp
-        run: |
-          set -e
-          curl -L -fsS --retry 3 --retry-all-errors -o mcpp.pkg \
-            "https://github.com/mcpp-community/mcpp/releases/download/v${MCPP_BOOTSTRAP}/mcpp-${MCPP_BOOTSTRAP}-windows-x86_64.zip"
-          case "windows-x86_64.zip" in
-            # The runner image may have no unzip; 7-Zip is on every Windows image.
-            *.zip) if command -v unzip > /dev/null; then unzip -q mcpp.pkg; else 7z x -y mcpp.pkg > /dev/null; fi ;;
-            *)     tar -xzf mcpp.pkg ;;
-          esac
-          dir="mcpp-${MCPP_BOOTSTRAP}-windows-x86_64"
-          MCPP="$PWD/$dir/bin/mcpp"
-          "$MCPP" --version
-          # The bundled xlings, named explicitly because MCPP_HOME is pinned
-          # away from the tarball. See the Linux job for the measurement.
-          #
-          # The suffix is the host's: the Windows distribution ships
-          # `registry/bin/xlings.exe`, and a variable pointing at a file that
-          # does not exist produces `error: xlings binary not found` naming
-          # three remedies, none of which is the one that applies.
-          # Two host differences, and the second one is the interesting one.
-          # The suffix: the Windows distribution ships `xlings.exe`. The PATH
-          # SHAPE: this job runs under Git Bash, whose `$PWD` is a POSIX path
-          # (`/d/a/...`), while `mcpp` is a native Windows program and reads
-          # this variable as a Windows path. Both failures report the same
-          # `error: xlings binary not found` and offer the same three remedies,
-          # none of which is "the path you gave is in the other syntax".
-          XL="$PWD/$dir/registry/bin/xlings"
-          [ -f "$XL" ] || XL="$XL.exe"
-          test -f "$XL" || { echo "no vendored xlings at $XL"; exit 1; }
-          command -v cygpath >/dev/null && XL=$(cygpath -m "$XL")
-          # The index the engine's own xlings reads cannot install `xim:curl@8.21.0`
-          # on Windows (see MCPP_XLINGS_VERSION), which `msvc` and `wix` need.
-          if [ "$RUNNER_OS" = Windows ]; then
-            XL="${{ steps.xlings.outputs.path }}"
-          fi
-          export MCPP_VENDORED_XLINGS="$XL"
-          "$MCPP" self config --mirror GLOBAL
-          echo "MCPP=$MCPP" >> "$GITHUB_ENV"
-          echo "MCPP_VENDORED_XLINGS=$MCPP_VENDORED_XLINGS" >> "$GITHUB_ENV"
-
-      # THE ENGINE THE STEPS BELOW RUN: the release fetched above, or mcpp built
-      # from `MCPP_SOURCE_REF` (see the workflow's `env`). A cold build of mcpp
-      # is the longest step of the job, which is what its timeout is sized for.
-      - name: the mcpp under review, built from MCPP_SOURCE_REF when it is set
-        timeout-minutes: 45
-        run: bash .github/scripts/mcpp-under-review.sh
-
-      # THE CRITERION FOR THE STEP ABOVE, IN A LATER STEP, because what that step
-      # writes to `GITHUB_ENV` governs only the steps after it.
-      - name: the steps below run the mcpp under review
-        if: env.MCPP_SOURCE_REF != ''
-        timeout-minutes: 5
-        run: |
-          set -eu
-          [ "$MCPP" = "$MCPP_UNDER_REVIEW" ] || {
-            echo "::error::the steps run $MCPP, and the mcpp built from $MCPP_SOURCE_REF is $MCPP_UNDER_REVIEW"; exit 1; }
-          version=$("$MCPP" --version | head -1)
-          [ "$version" = "$MCPP_UNDER_REVIEW_VERSION" ] || {
-            echo "::error::$MCPP prints '$version', and the build printed '$MCPP_UNDER_REVIEW_VERSION'"; exit 1; }
-          # A reading, not a criterion: the two engines' versions, which may be
-          # equal when the reference has not moved the version yet, so the
-          # criterion above is the path and not the version.
-          echo "READING released: $("$MCPP_RELEASED" --version | head -1); under review: $version"
-          echo "ok: the steps run $version, built from $MCPP_SOURCE_REF"
+      - name: The mcpp the steps run
+        timeout-minutes: 30
+        uses: ./.github/actions/use-mcpp
 
       - name: Install the managed MSVC toolset
         run: |

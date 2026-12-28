@@ -35,7 +35,7 @@ mcpp is a general build engine with a framework for build plugins. Plugins come 
 |---|---|---|
 | L1 `mcpp.core` | `mcpp.core`, spelled `mcpp` as well (the two are permanently equivalent) | the engine |
 | L2 general library | `mcpp.plugins.declare`, `mcpp.plugins.toolset`, `mcpp.plugins.fs`, `mcpp.plugins.tool`; `mcpp.plugins.testing`, `mcpp.plugins.toolchain`, `mcpp.plugins.platform` | this package, feature `plugins-core` (`plugins-testing` for the kit, `plugins-toolchain` for the toolchain builders, `plugins-platform` for a platform's plugin and a package format's provider) |
-| L3 plugins | `mcpp.deps.*`, `mcpp.rules.*`, `mcpp.dist.*`, `mcpp.tools.*` here; `mcpp.<namespace>.*` elsewhere | this package, by feature; any package |
+| L3 plugins | `mcpp.deps.*`, `mcpp.rules.*`, `mcpp.dist.*`, `mcpp.tools.*`, `mcpp.layout.*` here; `mcpp.<namespace>.*` elsewhere | this package, by feature; any package |
 
 A layer depends only on the layers below it. L2 knows no foreign tool: it turns
 the engine's facts into what a plugin needs (`mcpp.plugins.toolset` decides how
@@ -44,8 +44,8 @@ a resolved toolset reaches a foreign build system, `instance`, `chain` or
 
 **Module names.** A third-party plugin names its modules `mcpp.<namespace>.*`,
 where `<namespace>` is its package's namespace (`mcpp.acme.protobuf`). The
-second segments `core`, `plugins`, `deps`, `rules`, `dist` and `tools` belong to
-namespace `mcpp`; the engine warns when another package uses them, and
+second segments `core`, `plugins`, `deps`, `rules`, `dist`, `tools` and `layout`
+belong to namespace `mcpp`; the engine warns when another package uses them, and
 mcpp-index refuses such a package.
 
 **Using L2 from another package.**
@@ -60,10 +60,9 @@ their own build programs.
 
 **The engine floor.** A plugin states the first mcpp release it needs in
 `[package] mcpp = ">=<release>"`; an older engine stops before any other work
-and names the upgrade. This package's floor is 2026.10.27.1, the release that
-speaks protocol 17 (the platform's directives and the `platform` phase, mcpp
-SPEC-013) and writes `mcpp-package.json` beside every staged tree (SPEC-014);
-it carries protocol 15, which states where each tool and payload comes from.
+and names the upgrade. This package's floor is 2026.12.28.1, the release that
+speaks protocol 23 (`mcpp::place_products`) and accepts a feature whose
+`rule_module` compiles no source, which the `layout-*` plugins are.
 
 **Where a plugin's tool comes from.** A plugin that runs a program resolves it
 through `mcpp.plugins.tool`, which answers in one order for every plugin:
@@ -225,7 +224,7 @@ TODO, not carried out wholesale.
 ## 5. A new plugin
 
 A plugin in this package consists of:
-- a module under `rules/`, `tools/`, `dist/` or `deps/` — one file
+- a module under `rules/`, `tools/`, `dist/`, `deps/` or `layout/` — one file
   `<family>/<x>.cppm`, or a directory when the plugin outgrows one file:
   `<family>/<x>/<x>.cppm` is the interface a consumer imports, and the units
   under `<family>/<x>/internal/` carry the machinery as modules named
@@ -241,7 +240,7 @@ A project's own plugin is a module in the project (a path dependency in `[build-
 
 ## Optional action progress
 
-`mcpp.plugins.progress` is part of `plugins-core`. `enable(action, requested)` sets the optional action flag when the engine API provides it. With older APIs it reports that telemetry is unavailable and leaves the action usable. Engine support starts at mcpp 2026.11.5.1 (protocol 18); this optional path does not raise the package's 2026.10.30.1 floor.
+`mcpp.plugins.progress` is part of `plugins-core`. `enable(action, requested)` sets the optional action flag when the engine API provides it. With older APIs it reports that telemetry is unavailable and leaves the action usable. Engine support starts at mcpp 2026.11.5.1 (protocol 18).
 
 Worker programs select `plugins-progress` and import `mcpp.plugins.progress.writer`. `writer` reads `MCPP_ACTION_PROGRESS_FILE`; an absent channel is a no-op. `report({.phase="compile", .done=3, .total=9})` atomically replaces the latest schema-1 snapshot, assigns increasing sequence numbers and publishes at most five times per second. Omit counts when the total is unknown. `report()` returns whether it published; this result does not determine whether the worker's actual task succeeded. The optional writer feature uses `mcpplibs.os.fs` for portable atomic replacement; `plugins-core` depends on `mcpplibs.os` as well (§4).
 

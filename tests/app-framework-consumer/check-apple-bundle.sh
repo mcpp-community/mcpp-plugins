@@ -39,7 +39,7 @@ echo "== 1. the program's rpath =="
 rm -rf target
 "$MCPP" build > bundle-build.log 2>&1 || fail "mcpp build failed" bundle-build.log
 if find target -name '*.app' | grep -q .; then fail "a plain build produced a bundle"; fi
-programs=$(find target -type f -name "$EXE" ! -path '*/.build-mcpp/*' ! -path '*.dSYM/*')
+programs=$(find target -type f -name "$EXE" ! -path 'target/.build/*' ! -path '*/.build-mcpp/*' ! -path '*.dSYM/*')
 [ "$(printf '%s\n' "$programs" | grep -c .)" = 1 ] \
     || fail "expected one linked $EXE under target/, found: $(echo $programs)" bundle-build.log
 otool -l "$programs" > bundle-loadcommands.log
