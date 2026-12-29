@@ -14,6 +14,8 @@ runs:
     - shell: bash
       run: |
         mcpp=$(command -v mcpp)
-        if command -v cygpath > /dev/null; then mcpp="$(cygpath -m "${mcpp%.exe}").exe"; fi
-        echo "READING engine: $("$mcpp" --version | head -1) at $mcpp${MCPP_SOURCE_REF:+, for the branch $MCPP_SOURCE_REF}"
+        # `cygpath` writes the suffix of a program that has one, so it is stated after it.
+        if command -v cygpath > /dev/null; then mcpp=$(cygpath -m "$mcpp"); mcpp=${mcpp%.exe}.exe; fi
+        version=$("$mcpp" --version)
+        echo "READING engine: ${version%%$'\n'*} at $mcpp${MCPP_SOURCE_REF:+, for the branch $MCPP_SOURCE_REF}"
         echo "MCPP=$mcpp" >> "$GITHUB_ENV"
