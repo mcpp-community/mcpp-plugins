@@ -40,11 +40,12 @@ int main() {
 | rules | `mcpp.rules.<x>` | 一类翻译单元如何被一个 mcpp 不直接驱动的编译器编译 |
 | tools | `mcpp.tools.<x>` | 构建程序自己要做什么(见 [`tools/README.md`](tools/README.md)) |
 | dist | `mcpp.dist.<x>` | 链接产出什么,以及用户以什么形式安装它 |
+| layout | `mcpp.layout.<x>` | 构建的产物在引擎自己的路径之外放到哪里 |
 | deps | `mcpp.deps.<x>` | 一个库从哪里来 |
 | identity | `mcpp.plugins` | 库根,先于每个插件成员编译;它声明这个集合的版本 |
 
 第三方插件把模块命名为 `mcpp.<它的 namespace>.*`;`core`、`plugins`、`deps`、
-`rules`、`dist`、`tools` 属于本包与引擎。家族的完整论述,以及引擎如何把文件
+`rules`、`dist`、`tools`、`layout` 属于本包与引擎。家族的完整论述,以及引擎如何把文件
 路由给 rule,见 [docs/00](docs/00-engine-and-rules.md);成员运行的工具从哪里
 来,见 [docs/02](docs/02-tool-sources.md)。
 
@@ -60,7 +61,7 @@ int main() {
 | `dist-apk` | 把原生闭包打成已签名的 APK 或 App Bundle,带 Java、Kotlin 与 Maven 库。 | [docs](docs/32-dist-apk.md) |
 
 <details>
-<summary><b>全部 24 个插件成员</b>——feature、行为、文档;模块与引擎下限见<a href="docs/README.md#the-plugins">文档索引</a></summary>
+<summary><b>全部 26 个插件成员</b>——feature、行为、文档;模块与引擎下限见<a href="docs/README.md#the-plugins">文档索引</a></summary>
 
 | feature | 行为 | 文档 |
 |---|---|---|
@@ -88,6 +89,8 @@ int main() {
 | `deps-vcpkg` | 以 action 安装 `vcpkg.json` manifest(用 mcpp 解析的 toolset),并把前缀映射进构建。 | [docs](docs/40-deps.md#deps-vcpkg) |
 | `deps-cmake` | 以 action 用 Ninja 与 mcpp 解析的 toolset 构建并安装 CMake 子项目,并把前缀映射进构建。 | [docs](docs/40-deps.md#deps-cmake) |
 | `deps-archive` | 解压项目自带的 zip 归档,把它的树放在程序旁。 | [docs](docs/40-deps.md#deps-archive) |
+| `layout-cargo` | 把每次构建的产物放到 Cargo 写出它们的位置:`target/debug/`、`target/release/`。 | [docs](docs/50-layout.md) |
+| `layout-xmake` | 把每次构建的产物放到 xmake 写出它们的位置:`build/<平台>/<架构>/<模式>/`。 | [docs](docs/50-layout.md) |
 
 </details>
 

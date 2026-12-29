@@ -42,12 +42,13 @@ int main() {
 | rules | `mcpp.rules.<x>` | how one kind of translation unit is compiled by a compiler mcpp does not drive |
 | tools | `mcpp.tools.<x>` | what the build program does itself (see [`tools/README.md`](tools/README.md)) |
 | dist | `mcpp.dist.<x>` | what comes out of the link, and in what form a user installs it |
+| layout | `mcpp.layout.<x>` | where the products of a build are placed, beside the engine's own path |
 | deps | `mcpp.deps.<x>` | where a library comes from |
 | identity | `mcpp.plugins` | the lib root, compiled before every plugin; it states the collection's version |
 
 A third-party plugin names its modules `mcpp.<its namespace>.*`; `core`,
-`plugins`, `deps`, `rules`, `dist`, `tools` belong to this package and the
-engine. The full account of the families, and of how the engine routes a file
+`plugins`, `deps`, `rules`, `dist`, `tools`, `layout` belong to this package and
+the engine. The full account of the families, and of how the engine routes a file
 to a rule, is in [docs/00](docs/00-engine-and-rules.md); where a tool a plugin
 runs comes from is in [docs/02](docs/02-tool-sources.md).
 
@@ -63,7 +64,7 @@ runs comes from is in [docs/02](docs/02-tool-sources.md).
 | `dist-apk` | Packs the native closure into a signed APK or App Bundle, with Java, Kotlin and Maven libraries. | [docs](docs/32-dist-apk.md) |
 
 <details>
-<summary><b>All 24 plugins</b> — feature, behaviour, doc; the modules and engine floors are in the <a href="docs/README.md#the-plugins">documentation index</a></summary>
+<summary><b>All 26 plugins</b> — feature, behaviour, doc; the modules and engine floors are in the <a href="docs/README.md#the-plugins">documentation index</a></summary>
 
 | feature | what it does | doc |
 |---|---|---|
@@ -91,6 +92,8 @@ runs comes from is in [docs/02](docs/02-tool-sources.md).
 | `deps-vcpkg` | Installs a `vcpkg.json` manifest as an action with the toolset mcpp resolved, and maps the prefix into the build. | [docs](docs/40-deps.md#deps-vcpkg) |
 | `deps-cmake` | Builds and installs a CMake subproject as an action with Ninja and the toolset mcpp resolved, and maps the prefix into the build. | [docs](docs/40-deps.md#deps-cmake) |
 | `deps-archive` | Extracts a zip archive the project keeps and places its tree beside the program. | [docs](docs/40-deps.md#deps-archive) |
+| `layout-cargo` | Places the products of every build where Cargo writes them: `target/debug/`, `target/release/`. | [docs](docs/50-layout.md) |
+| `layout-xmake` | Places the products of every build where xmake writes them: `build/<platform>/<architecture>/<mode>/`. | [docs](docs/50-layout.md) |
 
 </details>
 

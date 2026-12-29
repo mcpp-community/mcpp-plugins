@@ -9,6 +9,7 @@
 /tools/                         @Sunrisepeak
 /dist/                          @Sunrisepeak
 /deps/                          @Sunrisepeak
+/layout/                        @Sunrisepeak
 /tests/                         @Sunrisepeak
 /docs/                          @Sunrisepeak
 /.github/                       @Sunrisepeak

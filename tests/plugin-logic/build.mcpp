@@ -24,6 +24,8 @@ import mcpp.rules.hip;
 import mcpp.rules.spirv;
 import mcpp.dist.deb;
 import mcpp.dist.rpm;
+import mcpp.layout.cargo;
+import mcpp.layout.xmake;
 
 namespace t  = mcpp::plugins::testing;
 namespace ts = mcpp::plugins::toolset;
@@ -2309,6 +2311,37 @@ int main(int argc, char** argv) {
               c.expect(r.has_line("mcpp:action=", {"${mcpp.target_file:hello}"}),
                        "the program action still depends on the program file");
           } },
+
+        // ── layouts ─────────────────────────────────────────────────────────
+        { "layout-cargo: a build for this machine is target/debug",
+          t::row::linux_gcc(),
+          [] { return mcpp::layout::cargo::apply() ? 0 : 1; },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.has_line("mcpp:place-products=target/debug"), "the profile dev is Cargo's debug");
+          } },
+        { "layout-cargo: a build for another target has the target's directory",
+          t::row::linux_gcc().set("MCPP_TARGET", "aarch64-linux-musl").set("MCPP_PROFILE", "release"),
+          [] { return mcpp::layout::cargo::apply() ? 0 : 1; },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.has_line("mcpp:place-products=target/aarch64-linux-musl/release"), "target/<target>/<profile>");
+          } },
+        { "layout-xmake: Windows with the MSVC ABI is windows/x64",
+          t::row::windows_managed(),
+          [] { return mcpp::layout::xmake::apply() ? 0 : 1; },
+          [](const t::result& r, t::checker& c) {
+              c.expect(r.has_line("mcpp:place-products=build/windows/x64/debug"), "xmake's platform, architecture and mode");
+          } },
+        { "layout-xmake: each system has xmake's name",
+          t::row::linux_gcc(),
+          [] {
+              namespace x = mcpp::layout::xmake;
+              const bool named = x::directory("x86_64", "windows", "gnu", "release") == "build/mingw/x86_64/release"
+                              && x::directory("aarch64", "macos", "", "dev") == "build/macosx/arm64/debug"
+                              && x::directory("aarch64", "linux", "android", "dev") == "build/android/arm64-v8a/debug"
+                              && x::directory("wasm32", "emscripten", "", "dist") == "build/wasm/wasm32/dist";
+              return named ? 0 : 1;
+          },
+          [](const t::result& r, t::checker& c) { c.expect(r.exit_code == 0, "mingw, macosx, android, wasm"); } },
 
         // ── compatibility ───────────────────────────────────────────────────
         { "compat: program_compilers keeps its 0.16.0 answer and says until when",

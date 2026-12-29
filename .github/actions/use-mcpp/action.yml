@@ -1,0 +1,21 @@
+name: use-mcpp
+description: >-
+  The mcpp the steps of a job run, named by $MCPP: the release MCPP_VERSION states, or the newest candidate a CI run of
+  mcpp-community/mcpp kept of the branch MCPP_SOURCE_REF names.
+runs:
+  using: composite
+  steps:
+    - id: mcpp
+      uses: mcpp-community/setup-mcpp@v1
+      with:
+        version: ${{ env.MCPP_VERSION }}
+        candidate: ${{ env.MCPP_SOURCE_REF }}
+    # Programs of the system read $MCPP too, so on Windows it is a path of the system's form, with the suffix.
+    - shell: bash
+      run: |
+        mcpp=$(command -v mcpp)
+        # `cygpath` writes the suffix of a program that has one, so it is stated after it.
+        if command -v cygpath > /dev/null; then mcpp=$(cygpath -m "$mcpp"); mcpp=${mcpp%.exe}.exe; fi
+        version=$("$mcpp" --version)
+        echo "READING engine: ${version%%$'\n'*} at $mcpp${MCPP_SOURCE_REF:+, for the branch $MCPP_SOURCE_REF}"
+        echo "MCPP=$mcpp" >> "$GITHUB_ENV"

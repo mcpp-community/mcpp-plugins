@@ -1,0 +1,10 @@
+# Fixture: the products of a build in the directories another tool writes them
+# to. The feature alone does it: there is no build program here.
+# `.github/scripts/check-layout.sh` builds it under each member of the family.
+[package]
+name    = "layout-consumer"
+version = "0.1.0"
+license = "Apache-2.0"
+
+[build-dependencies.mcpp]
+plugins = { path = "../..", features = ["layout-cargo"] }

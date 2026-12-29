@@ -28,13 +28,14 @@ pull request.
 - **A plugin provides a mechanism, not a policy.** No fixed version, path or
   library list a project could reasonably choose. Configuration is `build.mcpp`
   first ([01 §2](docs/01-plugin-development.md#2-rules)).
-- **Four families answer four questions.** `rules-*` how a translation unit is
+- **Five families answer five questions.** `rules-*` how a translation unit is
   compiled by a compiler mcpp does not drive; `tools-*` what the build program
   does itself; `dist-*` what comes out of the link, and in what form a user
-  installs it; `deps-*` where a library comes from. The prefix is load-bearing
+  installs it; `deps-*` where a library comes from; `layout-*` where the products of a build
+  are placed. The prefix is load-bearing
   ([00](docs/00-engine-and-rules.md)).
 - **Names are three segments.** `mcpp.<family>.<plugin>`; the second segments
-  `core`, `plugins`, `deps`, `rules`, `dist`, `tools` belong to the namespace,
+  `core`, `plugins`, `deps`, `rules`, `dist`, `tools`, `layout` belong to the namespace,
   and a third-party plugin names its modules `mcpp.<its namespace>.*`
   ([01 §3](docs/01-plugin-development.md#3-layers-names-and-the-engine-floor)).
 - **Three layers, one way down.** The engine's `mcpp` (L1), the general library
