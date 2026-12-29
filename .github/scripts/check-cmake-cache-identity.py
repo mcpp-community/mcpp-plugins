@@ -2,6 +2,7 @@
 """Exercise CMake cache selection through the real mcpp adapter."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,7 +23,7 @@ def main():
     parser.add_argument("mcpp")
     parser.add_argument("--target", default="x86_64-linux-musl")
     args = parser.parse_args()
-    binary = str(Path(shutil.which(args.mcpp) or args.mcpp).resolve())
+    binary = os.path.abspath(shutil.which(args.mcpp) or args.mcpp)  # not resolved: the name of a link is the tool's
     repository = Path(__file__).resolve().parents[2]
     fixture = repository / "tests/cmake-cross"
     with tempfile.TemporaryDirectory(prefix="mcpp-cmake-cache-") as temporary:

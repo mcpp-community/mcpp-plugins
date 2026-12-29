@@ -9,7 +9,8 @@ import sys
 import tempfile
 
 
-compiler = str(Path(sys.argv[1]).resolve())
+# Under the name it was given: an entry xlings makes is a link to one program for every tool, which reads its name.
+compiler = os.path.abspath(sys.argv[1])
 project = Path(__file__).resolve().parent
 environment = os.environ.copy()
 environment.pop("MCPP_ACTION_PROGRESS_FILE", None)
