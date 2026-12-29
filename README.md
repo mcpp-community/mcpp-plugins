@@ -85,7 +85,7 @@ runs comes from is in [docs/02](docs/02-tool-sources.md).
 | `dist-deb` | A Debian package (Linux targets): a program under `/opt/<name>` with a launcher, desktop entry and icon, or a library in Debian's library directories (`/usr/lib/<multiarch>/`, `/usr/include/`). | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-rpm` | The same program and library packaging as RPM (Linux targets), with libraries in `/usr/lib64/` or `/usr/lib/`. | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-wix` | Builds an MSI of the staged tree, and a Burn bundle chaining it (Windows). | [docs](docs/30-dist.md#dist-wix) |
-| `dist-apple` | Lays out a macOS or iOS application bundle, signs it and writes a disk image. | [docs](docs/31-dist-apple.md) |
+| `dist-apple` | Lays out a macOS or iOS application bundle, signs it with the machine's identity, and writes a disk image or an `.ipa`. | [docs](docs/31-dist-apple.md) |
 | `dist-web` | Copies a `wasm32-emscripten` program and its files into a web directory with an `index.html`. | [docs](docs/30-dist.md#dist-web) |
 | `dist-apk` | Packs the native closure into a signed APK or App Bundle, with Java, Kotlin and Maven libraries. | [docs](docs/32-dist-apk.md) |
 | `deps-vcpkg` | Installs a `vcpkg.json` manifest as an action with the toolset mcpp resolved, and maps the prefix into the build. | [docs](docs/40-deps.md#deps-vcpkg) |

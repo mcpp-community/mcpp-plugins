@@ -82,7 +82,7 @@ int main() {
 | `dist-deb` | 产出 Debian 包(Linux 目标):程序安装在 `/opt/<name>` 下并带启动器、桌面入口与图标;库按 Debian 库目录(`/usr/lib/<multiarch>/`、`/usr/include/`)安装。 | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-rpm` | 同样的程序与库打包形态,产出 RPM 包(Linux 目标);库安装在 `/usr/lib64/` 或 `/usr/lib/`。 | [docs](docs/30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-wix` | 用暂存树构建 MSI,以及串联它的 Burn bundle(Windows)。 | [docs](docs/30-dist.md#dist-wix) |
-| `dist-apple` | 布置 macOS 或 iOS 应用 bundle,签名并写成磁盘映像。 | [docs](docs/31-dist-apple.md) |
+| `dist-apple` | 布置 macOS 或 iOS 应用 bundle,以机器给出的身份签名,并写成磁盘映像或 `.ipa`。 | [docs](docs/31-dist-apple.md) |
 | `dist-web` | 把 `wasm32-emscripten` 程序及其文件复制进带 `index.html` 的 web 目录。 | [docs](docs/30-dist.md#dist-web) |
 | `dist-apk` | 把原生闭包打成已签名的 APK 或 App Bundle,带 Java、Kotlin 与 Maven 库。 | [docs](docs/32-dist-apk.md) |
 | `deps-vcpkg` | 以 action 安装 `vcpkg.json` manifest(用 mcpp 解析的 toolset),并把前缀映射进构建。 | [docs](docs/40-deps.md#deps-vcpkg) |

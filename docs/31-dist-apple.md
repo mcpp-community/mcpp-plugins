@@ -36,17 +36,48 @@ in `info_plist`, naming the package. Under an older engine there is no graph, an
 nothing is contributed.
 
 On the device row the plugin supplies the runner named `app`: `devicectl-run`,
-from `xim:apple-device-tools`, which the feature declares with `when = "run"` on
-that row alone. `mcpp run --target aarch64-ios --format app` installs the signed
-bundle on a connected device with `xcrun devicectl device install app`, then
-launches it with the console attached. `DEVICECTL_RUN_DEVICE` names a device;
-unset, the first connected iOS device is used. The simulator row keeps
+from `xim:apple-device-tools` (0.2.0 from 0.32.0), which the feature declares with
+`when = "run"` on that row alone. `mcpp run --target aarch64-ios --format app`
+installs the signed bundle on a connected device with `xcrun devicectl device
+install app`, then launches it with the console attached. The runner's argument
+`--device <id>`, else `DEVICECTL_RUN_DEVICE`, names a device by its identifier,
+UDID or name; unnamed, the one connected iOS device is used, and with several
+connected the runner refuses and lists them. The simulator row keeps
 `simctl-run`.
 
+## `dist-apple`: the signing facts, and `.ipa` (0.32.0)
+
+**The signing facts are the machine's.** An identity, a provisioning profile and
+an entitlements file belong to whoever signs, so the environment states them and
+the build program's `options` are defaults they replace:
+
+| variable | replaces |
+|---|---|
+| `MCPP_DIST_APPLE_IDENTITY` | `options::identity` |
+| `MCPP_DIST_APPLE_PROFILE` | `options::provisioning_profile` |
+| `MCPP_DIST_APPLE_ENTITLEMENTS` | `options::entitlements` |
+
+An empty or unset variable leaves the option as the build program states it;
+each is declared with `rerun_if_env_changed`, so a changed value plans the bundle
+again. The team is the identity's and the profile's and is no input of its own.
+A CI job injects the three from its secrets and changes no file of the project.
+
+**`--format ipa`** archives the signed device bundle: the bundle is staged as
+`Payload/<App>.app` and `ditto -c -k --sequesterRsrc --keepParent` writes
+`<out_dir>/<App>.ipa` (`options::ipa` names another path). The kind of export --
+development, ad hoc, store -- is the identity's and the profile's, so there is no
+option for it. It is refused off the device row (macOS, the simulator) and
+without an identity, because a device refuses an unsigned bundle.
+
+Two ways to develop for a device: with mcpp alone, `mcpp run --target aarch64-ios
+--format app` packs, signs, installs and launches; with Xcode as the shell, a
+build phase runs `mcpp build --target aarch64-ios` and Xcode signs, archives and
+installs.
+
 **Not yet measured:** no runner this repository uses has a device, and the
-device bundle, its signature and whether `devicectl` returns the program's exit
-status have not been measured on one; `devicectl-run` prints that when it runs.
-CI measures the rest:
+device bundle, its signature, the `.ipa` and whether `devicectl` returns the
+program's exit status have not been measured on one; `devicectl-run` prints that
+when it runs. CI measures the rest:
 
 - On Linux, the plan: the entries, a refused key, an omitted default on iOS
   and on macOS and the three refusals of `omit_keys`, the graph's entries in
@@ -54,6 +85,9 @@ CI measures the rest:
   false`, a contributed derived key refused naming its package, an unreadable
   graph document refused, the embedded profile, the
   entitlements, a wildcard profile, and the refusals of a profile for another
-  identifier, on the simulator row, or without an identity.
+  identifier, on the simulator row, or without an identity; the identity and
+  the profile from `MCPP_DIST_APPLE_IDENTITY` and `MCPP_DIST_APPLE_PROFILE`, the
+  `.ipa`'s staging and archive, and its refusals on the simulator row and
+  without an identity.
 - On `macos-15`: the entries in a real macOS bundle that `plutil` accepts and
   that launches, and in a simulator bundle that the simulator runs.

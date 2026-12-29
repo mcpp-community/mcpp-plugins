@@ -46,7 +46,7 @@ requires CMake 3.19 or later.
 | `dist-deb` | `mcpp.dist.deb` | 2026.10.30.1; a library package 2026.12.18.1 | A Debian package (Linux targets): a program under `/opt/<name>` with a launcher, desktop entry and icon, or a library in Debian's library directories (`/usr/lib/<multiarch>/`, `/usr/include/`). | [dist](30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-rpm` | `mcpp.dist.rpm` | 2026.10.30.1; a library package 2026.12.18.1 | The same program and library packaging as RPM (Linux targets), with libraries in `/usr/lib64/` or `/usr/lib/`. | [dist](30-dist.md#dist-deb-and-dist-rpm) |
 | `dist-wix` | `mcpp.dist.wix` | 2026.10.1.3 | Builds an MSI of the staged tree, and a Burn bundle chaining it (Windows). | [dist](30-dist.md#dist-wix) |
-| `dist-apple` | `mcpp.dist.apple` | 2026.9.14.2 | Lays out a macOS or iOS application bundle, signs it and writes a disk image. | [dist-apple](31-dist-apple.md) |
+| `dist-apple` | `mcpp.dist.apple` | 2026.9.14.2 | Lays out a macOS or iOS application bundle, signs it with the machine's identity, and writes a disk image or an `.ipa`. | [dist-apple](31-dist-apple.md) |
 | `dist-web` | `mcpp.dist.web` | 2026.9.13.1 | Copies a `wasm32-emscripten` program and its files into a web directory with an `index.html`. | [dist](30-dist.md#dist-web) |
 | `dist-apk` | `mcpp.dist.apk` | 2026.10.1.3 | Packs the native closure into a signed APK or App Bundle, with Java, Kotlin and Maven libraries. | [dist-apk](32-dist-apk.md) |
 | `deps-vcpkg` | `mcpp.deps.vcpkg` | 2026.10.1.3 | Installs a `vcpkg.json` manifest as an action with the toolset mcpp resolved, and maps the prefix into the build. | [deps](40-deps.md#deps-vcpkg) |
@@ -102,7 +102,7 @@ The first digit is the part, so a number says where a page belongs:
 ### 3x — Distribution
 
 - [30 — `dist-appimage`, `dist-deb`, `dist-rpm`, `dist-wix`, `dist-web`](30-dist.md)
-- [31 — `dist-apple`](31-dist-apple.md) — a macOS or iOS bundle, signed, as a disk image
+- [31 — `dist-apple`](31-dist-apple.md) — a macOS or iOS bundle, signed, as a disk image or an `.ipa`
 - [32 — `dist-apk`](32-dist-apk.md) — a signed APK or App Bundle, with Java, Kotlin and Maven libraries
 
 ### 4x — Dependencies
