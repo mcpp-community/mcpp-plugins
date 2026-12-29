@@ -341,6 +341,22 @@ implies = ["dist-apk"]
 [features.dist-apk-maven]
 implies = ["dist-apk"]
 
+# ── layout: where the products of a build are placed ─────────────────
+#
+# THE PRODUCTS OF EVERY BUILD, BESIDE THE ENGINE'S OWN PATH (0.33.0).
+# `layout-*` is for who develops the project and holds for every
+# build; `dist-*` is for who installs it and holds for `mcpp pack`. A member has
+# no source to compile, so it states no `device_extensions`: the engine calls its
+# `apply()` in every build of the project that requests the feature. It imports
+# `mcpp` alone and does not imply `plugins-core`.
+[features.layout-cargo]
+sources     = ["layout/cargo.cppm"]
+rule_module = "mcpp.layout.cargo"
+
+[features.layout-xmake]
+sources     = ["layout/xmake.cppm"]
+rule_module = "mcpp.layout.xmake"
+
 # ── deps: where a library comes from ─────────────────────────────────────
 #
 # A FOURTH FAMILY, AND THE PREFIX IS THE POINT AGAIN. A `deps-*` member installs
@@ -361,20 +377,6 @@ implies = ["dist-apk"]
 #
 # `deps` is the unit the members import, as `plugins-core` is for the rest; a
 # consumer never names it.
-# WHERE THE PRODUCTS OF A BUILD ARE PLACED BESIDE THE ENGINE'S OWN PATH
-# (0.33.0). `layout-*` is for who develops the project and holds for every
-# build; `dist-*` is for who installs it and holds for `mcpp pack`. A member has
-# no source to compile, so it states no `device_extensions`: the engine calls its
-# `apply()` in every build of the project that requests the feature. It imports
-# `mcpp` alone and does not imply `plugins-core`.
-[features.layout-cargo]
-sources     = ["layout/cargo.cppm"]
-rule_module = "mcpp.layout.cargo"
-
-[features.layout-xmake]
-sources     = ["layout/xmake.cppm"]
-rule_module = "mcpp.layout.xmake"
-
 [features.deps]
 sources = ["deps/deps.cppm", "deps/compat/names.cppm"]
 implies = ["plugins-core"]
