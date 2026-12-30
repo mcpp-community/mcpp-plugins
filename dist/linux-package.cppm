@@ -718,7 +718,7 @@ inline void replace_all(std::string& text, std::string_view from, std::string_vi
 
 // Whether a staged path is a package description (`.pc` or `.cps`) rather than
 // a binary or a header. Those descriptions spell the staging tree's
-// `lib/<triple>/` paths, which a distribution layout changes.
+// `lib/<triple>/` and `interface/` paths, which a distribution layout changes.
 inline bool is_library_description(std::string_view relative) {
     return relative.find("/pkgconfig/") != std::string_view::npos
         || relative.find("/cps/") != std::string_view::npos;
@@ -737,7 +737,10 @@ inline bool has_exact_line(std::string_view text, std::string_view wanted) {
     return false;
 }
 
-// Rewrite a staged `.pc` or `.cps` for the installed library directory.
+// Rewrite a staged `.pc` or `.cps` for the installed directories: `libdir`, and
+// `/usr/include/<name>/` for the module interfaces. A `.cps` names the list of
+// the package's module units, which lies beside the units and names each by its
+// file name (mcpp 2026.12.31.1+), so the one path to it is what changes.
 //
 // THE SHAPES ARE A CONTRACT WITH THE ENGINE, CHECKED NOT ASSUMED. The engine
 // writes a `.pc` with the lines `prefix=${pcfiledir}/../../..` and
@@ -746,7 +749,7 @@ inline bool has_exact_line(std::string_view text, std::string_view wanted) {
 // instead of being installed with paths still naming the staging layout.
 inline std::expected<std::string, std::string>
 rewrite_library_description(std::string text, std::string_view relative, const std::string& leg,
-                            const std::string& libdir) {
+                            const std::string& name, const std::string& libdir) {
     const std::string staged_lib = "lib/" + leg;
     const bool pc = relative.ends_with(".pc");
     const bool cps = relative.ends_with(".cps");
@@ -766,6 +769,7 @@ rewrite_library_description(std::string text, std::string_view relative, const s
             "{} does not carry the staged path '@prefix@/{}', so its installed library directory cannot be rewritten",
             relative, staged_lib));
     }
+    if (cps) replace_all(text, "@prefix@/interface/", "@prefix@/include/" + name + "/");
     if (libdir == "/usr/lib/" + leg) return text;
     const std::string installed = libdir.starts_with("/usr/") ? libdir.substr(5) : libdir;
     const std::size_t slashes = static_cast<std::size_t>(std::count(libdir.begin(), libdir.end(), '/'));
@@ -936,13 +940,14 @@ inline plan plan_for(std::string_view format, options opt = {}) {
         }
         std::string source = entry.source;
         if (library && is_library_description(entry.relative)) {
-            auto rewritten = rewrite_library_description(read_text_file(entry.source), entry.relative, leg, libdir);
+            const auto staged = read_text_file(entry.source);
+            auto rewritten = rewrite_library_description(staged, entry.relative, leg, name, libdir);
             if (!rewritten) {
                 std::cerr << std::format("{}: {}\n", who, rewritten.error()) << '\n';
                 p.reason = "unrecognized library description";
                 return p;
             }
-            if (libdir != "/usr/lib/" + leg) {
+            if (*rewritten != staged) {
                 const auto adjusted = work / "library" / entry.relative;
                 wrote = wrote && write_if_different(adjusted, *rewritten);
                 source = adjusted.string();
