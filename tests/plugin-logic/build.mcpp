@@ -150,6 +150,7 @@ constexpr std::string_view kLibraryPackage = R"({
   "files": [
     { "leg": "x86_64-linux-gnu", "path": "include/mathkit.h", "role": "interface", "sha256": "aa" },
     { "leg": "x86_64-linux-gnu", "path": "interface/mathkit.cppm", "role": "interface", "sha256": "bb" },
+    { "leg": "x86_64-linux-gnu", "path": "interface/mathkit.modules.json", "role": "interface", "sha256": "bc" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/libmathkit.so.1", "role": "library", "sha256": "cc" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/pkgconfig/mathkit.pc", "role": "metadata", "sha256": "dd" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps", "role": "metadata", "sha256": "ee" },
@@ -171,7 +172,10 @@ t::context with_library_stage(t::context c, std::string_view doc = kLibraryPacka
         .file("stage/mathkit-0.1.0/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps",
               "{\"cps_path\": \"@prefix@/lib/x86_64-linux-gnu/cps/mathkit\", "
               "\"location\": \"@prefix@/lib/x86_64-linux-gnu/libmathkit.so\", "
-              "\"includes\": [\"@prefix@/include\"]}\n")
+              "\"includes\": [\"@prefix@/include\"], "
+              "\"cpp_module_metadata\": \"@prefix@/interface/mathkit.modules.json\"}\n")
+        .file("stage/mathkit-0.1.0/interface/mathkit.modules.json",
+              "{\"version\": 1, \"modules\": [{\"logical-name\": \"mathkit\", \"source-path\": \"mathkit.cppm\"}]}\n")
         .file("stage/mathkit-0.1.0/mcpp.toml", "[package]\n")
         .file("stage/mathkit-0.1.0/share/licenses/mathkit/LICENSE", "MIT\n")
         .file("stage/mathkit-0.1.0/README.md", "# mathkit\n")
@@ -207,6 +211,7 @@ constexpr std::string_view kMultiLicenseLibraryPackage = R"({
   "files": [
     { "leg": "x86_64-linux-gnu", "path": "include/mathkit.h", "role": "interface", "sha256": "aa" },
     { "leg": "x86_64-linux-gnu", "path": "interface/mathkit.cppm", "role": "interface", "sha256": "bb" },
+    { "leg": "x86_64-linux-gnu", "path": "interface/mathkit.modules.json", "role": "interface", "sha256": "bc" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/libmathkit.so.1", "role": "library", "sha256": "cc" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/pkgconfig/mathkit.pc", "role": "metadata", "sha256": "dd" },
     { "leg": "x86_64-linux-gnu", "path": "lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps", "role": "metadata", "sha256": "ee" },
@@ -1825,8 +1830,13 @@ int main(int argc, char** argv) {
               c.expect(mentions(yaml, R"(dst: "/usr/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps")"),
                        "the CPS file keeps its component path under the multiarch cps directory");
               c.expect(mentions(yaml, R"(dst: "/usr/include/mathkit.h")"), "a header goes to /usr/include");
-              c.expect(mentions(yaml, R"(dst: "/usr/include/mathkit/mathkit.cppm")"),
-                       "a module interface goes under /usr/include/<name>");
+              c.expect(mentions(yaml, R"(dst: "/usr/include/mathkit/mathkit.cppm")")
+                       && mentions(yaml, R"(dst: "/usr/include/mathkit/mathkit.modules.json")"),
+                       "a module interface goes under /usr/include/<name>, with the list of its units");
+              const auto cps = r.file("out/linux-package/deb/library/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps");
+              c.expect(mentions(cps, "@prefix@/include/mathkit/mathkit.modules.json")
+                       && mentions(cps, "@prefix@/lib/x86_64-linux-gnu/libmathkit.so") && !mentions(cps, "@prefix@/interface"),
+                       "the CPS description names the list where the package installs it");
               c.expect(mentions(yaml, R"(dst: "/usr/share/doc/mathkit/copyright")")
                        && mentions(yaml, R"(dst: "/usr/share/doc/mathkit/README.md")"),
                        "the license and README go to /usr/share/doc/<name>, as a Debian package carries them");
@@ -1866,8 +1876,9 @@ int main(int argc, char** argv) {
                        && !mentions(pc, "lib/x86_64-linux-gnu") && !mentions(pc, "../../.."),
                        "the pkg-config description points at /usr and /usr/lib64");
               const auto cps = r.file("out/linux-package/rpm/library/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps");
-              c.expect(mentions(cps, "@prefix@/lib64/libmathkit.so") && !mentions(cps, "lib/x86_64-linux-gnu"),
-                       "the CPS description points at /usr/lib64");
+              c.expect(mentions(cps, "@prefix@/lib64/libmathkit.so") && !mentions(cps, "lib/x86_64-linux-gnu")
+                       && mentions(cps, "@prefix@/include/mathkit/mathkit.modules.json"),
+                       "the CPS description points at /usr/lib64 and at the installed list of modules");
               c.expect(mentions(yaml, R"(dst: "/usr/share/licenses/mathkit/LICENSE")")
                        && mentions(yaml, R"(dst: "/usr/share/doc/mathkit/README.md")"),
                        "the license goes to /usr/share/licenses/<name> and the README to /usr/share/doc/<name>");

@@ -113,7 +113,10 @@ env:
   # compiles no source, which an older engine refuses when it reads the manifest.
   # The engine's own directories stand under `target/.build/` from this release,
   # so the steps that read a graph or a resolution read them there.
-  MCPP_VERSION: 2026.12.29.1
+  #
+  # 2026.12.31.1 IS WHAT THE LIBRARY PACKAGES' LISTS OF MODULES NEED: from this release a library's `.cps` names one,
+  # and the library lane asserts where it is installed. The package floor stays: without the list nothing changes.
+  MCPP_VERSION: 2026.12.31.1
   # THE ENGINE KEEPS ITS OWN REGISTRY, below `MCPP_HOME`. An mcpp that xlings installed takes its packages through that
   # xlings and its store; the steps read what was installed below `$MCPP_HOME/registry`, and the cache keeps that home.
   MCPP_XLINGS_PROVIDER: builtin
@@ -1484,13 +1487,13 @@ jobs:
           for f in /usr/lib/x86_64-linux-gnu/libmathkit.so /usr/lib/x86_64-linux-gnu/libmathkit.so.1 \
                    /usr/lib/x86_64-linux-gnu/pkgconfig/mathkit.pc \
                    /usr/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps \
-                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm \
+                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm /usr/include/mathkit/mathkit.modules.json \
                    /usr/share/doc/mathkit/README.md /usr/share/doc/mathkit/copyright; do
             grep -qx "$f" deb-files.txt || { echo "FAIL: $f is not in the library deb"; cat deb-files.txt; exit 1; }
           done
           for f in /usr/lib64/libmathkit.so /usr/lib64/libmathkit.so.1 \
                    /usr/lib64/pkgconfig/mathkit.pc /usr/lib64/cps/mathkit/mathkit.cps \
-                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm \
+                   /usr/include/mathkit.h /usr/include/mathkit/mathkit.cppm /usr/include/mathkit/mathkit.modules.json \
                    /usr/share/doc/mathkit/README.md /usr/share/licenses/mathkit/LICENSE; do
             grep -qx "$f" rpm-files.txt || { echo "FAIL: $f is not in the library rpm"; cat rpm-files.txt; exit 1; }
           done
@@ -1503,6 +1506,9 @@ jobs:
           test -L /usr/lib/x86_64-linux-gnu/libmathkit.so.1 || { echo "FAIL: the SONAME symlink is not in the package"; exit 1; }
           [ "$(readlink /usr/lib/x86_64-linux-gnu/libmathkit.so.1)" = libmathkit.so ] \
             || { echo "FAIL: the SONAME symlink target"; exit 1; }
+          # The installed .cps names the list of the package's modules where the package has it.
+          list=$(sed -n 's|.*"@prefix@\(/[^"]*\.modules\.json\)".*|\1|p' /usr/lib/x86_64-linux-gnu/cps/mathkit/mathkit.cps)
+          [ -n "$list" ] && [ -f "/usr$list" ] || { echo "FAIL: the .cps names no installed list of modules: '$list'"; exit 1; }
           printf '#include <stdio.h>\n#include <mathkit.h>\nint main(void){printf("%%d\\n", mathkit_c_add(20,22));return 0;}\n' > /tmp/mathkit-use.c
           cc /tmp/mathkit-use.c -lmathkit -o /tmp/mathkit-use
           [ "$(/tmp/mathkit-use)" = 42 ] || { echo "FAIL: the installed library did not link and run"; exit 1; }
